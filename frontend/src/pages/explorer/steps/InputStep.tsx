@@ -144,19 +144,6 @@ export function InputStep() {
 
   return (
     <>
-              {/* 방문자 수 */}
-              {stats && (
-                <div className="flex items-center justify-center gap-3 py-0.5">
-                  <span className="text-[11px] text-label-tertiary">
-                    오늘 <span className="font-semibold text-label-secondary num">{stats.visitors_today.toLocaleString('ko-KR')}</span>회
-                  </span>
-                  <span className="text-label-quaternary text-[10px]">·</span>
-                  <span className="text-[11px] text-label-tertiary">
-                    누적 <span className="font-semibold text-label-secondary num">{stats.visitors_total.toLocaleString('ko-KR')}</span>회
-                  </span>
-                </div>
-              )}
-
               {/* 지원 거래소 마퀴 */}
               <ExchangeMarquee />
 
@@ -589,6 +576,12 @@ export function InputStep() {
               {allData?.latestRunAt && (
                 <p className="text-center text-[11px] text-label-tertiary">
                   데이터 기준: {fmtKst(allData.latestRunAt)} KST
+                </p>
+              )}
+              {/* 방문자 수 — 화면 맨 아래에 작게 둔다 */}
+              {stats && (
+                <p className="text-center text-[10px] text-label-quaternary num">
+                  오늘 {stats.visitors_today.toLocaleString('ko-KR')}회 · 누적 {stats.visitors_total.toLocaleString('ko-KR')}회
                 </p>
               )}
     </>
