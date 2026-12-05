@@ -86,7 +86,7 @@ def analog_text(a: dict, zone: str, trend_label: str) -> str:
 
 def headline(facts: dict) -> str:
     p, v, t = facts['phase'], facts['valuation'], facts['trend']
-    return f"{phase_label(p['drawdown_pct'])} · 가격 수준 {v['zone']} · 추세 {t['label']}"
+    return f"{phase_label(p['drawdown_pct'])} · {v['zone']} · {t['label']} 추세"
 
 
 def build_texts(facts: dict) -> dict:

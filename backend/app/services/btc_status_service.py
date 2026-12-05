@@ -3,7 +3,7 @@
 - 일봉 종가와 MVRV 는 Coin Metrics Community API(무료, 출처 표기·비영리 조건)에서 2011년부터 받고 6시간 캐시한다.
   이 데이터는 하루 정도 늦게 갱신되므로, 마지막 날 이후는 바이낸스 현재가를 오늘 종가로 붙이고
   MVRV 는 마지막 실현가격(종가 ÷ MVRV)으로 다시 계산한다. 실현가격은 하루 사이에 1% 안팎만 움직인다.
-- LLM 해설은 서버 호스트의 타이머(scripts/btc_status_note.py, claude -p)가 이 API 의 판정값으로 써서 파일로 넣는다.
+- LLM 핵심 한 줄은 서버 호스트의 타이머(scripts/btc_status_note.py, claude -p)가 이 API 의 판정값으로 써서 파일로 넣는다.
   컨테이너에는 claude 가 없기 때문이다. 해설 파일이 없거나 오래되면 템플릿 문장만 내보낸다.
 """
 from __future__ import annotations
@@ -83,12 +83,12 @@ def load_note(path: Path, now: datetime) -> dict | None:
     try:
         data = json.loads(path.read_text(encoding='utf-8'))
         generated = datetime.fromisoformat(str(data['generated_at']).replace('Z', '+00:00'))
-        headline, body = str(data['headline']).strip(), str(data['body']).strip()
+        headline = str(data['headline']).strip()
     except (OSError, ValueError, KeyError, TypeError):
         return None
-    if not headline or not body or now - generated > NOTE_MAX_AGE:
+    if not headline or now - generated > NOTE_MAX_AGE:
         return None
-    return {'headline': headline, 'body': body, 'generated_at': generated.isoformat(),
+    return {'headline': headline, 'generated_at': generated.isoformat(),
             'model': data.get('model'), 'source': 'llm'}
 
 

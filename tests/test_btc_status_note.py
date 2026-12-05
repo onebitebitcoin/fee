@@ -22,42 +22,35 @@ STATUS = {
     'computed_at': '2026-12-06T00:00:00+00:00',
 }
 
-GOOD_BODY = ('가격은 시장 전체 평균 매입단가인 52,059달러보다 18% 낮아 2022년 11월 이후 가장 싼 수준입니다. '
-             '추세는 하락 중이며, 50일 평균 69,803달러를 넘어서야 추세가 바뀐 것으로 봅니다. '
-             '과거 비슷한 시기 5번에는 1년 뒤 오른 경우가 98%였지만, 그 사이 최대 48%까지 더 내려간 적도 있었습니다.')
+GOOD = '역사적 저평가, 추세는 아직 하락'
 
 
 def test_parse_note_extracts_json_from_surrounding_text():
-    raw = '여기 있습니다\n{"headline": " 약세장 속 싼 가격 ", "body": "본문"}\n끝'
-    assert note.parse_note(raw) == {'headline': '약세장 속 싼 가격', 'body': '본문'}
+    raw = '여기 있습니다\n{"headline": " 약세장 속 싼 가격 "}\n끝'
+    assert note.parse_note(raw) == {'headline': '약세장 속 싼 가격'}
     with pytest.raises(ValueError):
         note.parse_note('JSON 없음')
 
 
 def test_validate_accepts_grounded_note():
-    assert note.validate_note({'headline': '평균 매입단가 아래, 추세는 하락', 'body': GOOD_BODY}, STATUS) == []
+    assert note.validate_note({'headline': GOOD}, STATUS) == []
+    assert note.validate_note({'headline': '평균 매입단가보다 18% 싼 하락장'}, STATUS) == []
 
 
-def test_validate_rejects_made_up_numbers_and_advice():
-    bad = {'headline': '지금이 바닥입니다', 'body': GOOD_BODY.replace('52,059달러', '35,000달러') + ' 지금 사세요!'}
-    errors = note.validate_note(bad, STATUS)
-    assert any('35,000' in e for e in errors)
-    assert any('바닥입니다' in e for e in errors) and any('사세요' in e for e in errors)
-
-
-def test_validate_checks_length():
-    errors = note.validate_note({'headline': '가' * 41, 'body': '짧음'}, STATUS)
-    assert any('제목 길이' in e for e in errors) and any('본문 길이' in e for e in errors)
+def test_validate_rejects_made_up_numbers_advice_and_long_lines():
+    assert any('35' in e for e in note.validate_note({'headline': '35% 더 싸졌다'}, STATUS))
+    assert any('바닥입니다' in e for e in note.validate_note({'headline': '지금이 바닥입니다'}, STATUS))
+    assert any('길이' in e for e in note.validate_note({'headline': '가' * 25}, STATUS))
 
 
 def test_build_prompt_contains_facts_and_texts():
-    p = note.build_prompt(STATUS)
+    p = note.build_prompt({**STATUS, 'facts': {**STATUS['facts'], 'chart': {'closes': [777777]}}})
     assert '"realized_price": 52058.9' in p and '- 실현가격 52,059달러보다 18% 낮습니다.' in p
+    assert '777777' not in p  # 차트 원자료는 빼고 보낸다
 
 
 def test_main_retries_after_invalid_answer_then_writes_file(tmp_path, monkeypatch):
-    answers = iter([json.dumps({'headline': '반드시 오른다', 'body': GOOD_BODY}),
-                    json.dumps({'headline': '평균 매입단가 아래, 추세는 하락', 'body': GOOD_BODY})])
+    answers = iter([json.dumps({'headline': '반드시 오른다'}), json.dumps({'headline': GOOD})])
     prompts = []
     monkeypatch.setattr(note, 'fetch_status', lambda: STATUS)
     monkeypatch.setattr(note, 'run_claude', lambda p: prompts.append(p) or next(answers))
@@ -65,7 +58,7 @@ def test_main_retries_after_invalid_answer_then_writes_file(tmp_path, monkeypatc
 
     assert note.main() == 0
     saved = json.loads((tmp_path / 'btc_note.json').read_text())
-    assert saved['headline'] == '평균 매입단가 아래, 추세는 하락' and saved['price'] == 42534.11
+    assert saved['headline'] == GOOD and saved['price'] == 42534.11
     assert '규칙을 어겼다' in prompts[1]  # 두 번째 요청에는 어긴 규칙을 알려 준다
 
 

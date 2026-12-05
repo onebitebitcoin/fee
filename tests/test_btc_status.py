@@ -83,6 +83,12 @@ def test_analogs_empty_when_no_matching_days():
     assert F.analogs(_series([100.0] + _ramp(100, 500, 500))) == {'days': 0, 'episodes': 0}
 
 
+def test_recent_chart_pairs_closes_with_sma50():
+    c = F.recent_chart(_series(_cycle()), days=60)
+    assert len(c['dates']) == len(c['closes']) == len(c['sma50']) == 60
+    assert c['closes'][-1] == 300 and c['sma50'][-1] > 300  # 하락 중이라 가격이 평균 아래
+
+
 def test_compute_facts_rejects_short_history():
     with pytest.raises(ValueError, match='부족'):
         F.compute_facts(_series(_ramp(1, 2, 100)))
@@ -121,13 +127,13 @@ def test_load_note_accepts_fresh_file_only(tmp_path):
     assert S.load_note(p, NOW) is None
     p.write_text('not json')
     assert S.load_note(p, NOW) is None
-    note = {'generated_at': (NOW - timedelta(hours=2)).isoformat(), 'headline': '약세장', 'body': '본문', 'model': 'sonnet'}
+    note = {'generated_at': (NOW - timedelta(hours=2)).isoformat(), 'headline': '약세장', 'model': 'sonnet'}
     p.write_text(json.dumps(note))
     got = S.load_note(p, NOW)
     assert got['headline'] == '약세장' and got['source'] == 'llm' and got['model'] == 'sonnet'
     p.write_text(json.dumps({**note, 'generated_at': (NOW - timedelta(hours=25)).isoformat()}))
     assert S.load_note(p, NOW) is None
-    p.write_text(json.dumps({**note, 'body': '  '}))
+    p.write_text(json.dumps({**note, 'headline': '  '}))
     assert S.load_note(p, NOW) is None
 
 
@@ -149,12 +155,13 @@ def test_get_btc_status_combines_history_live_price_and_note(tmp_path):
     assert out['facts']['price'] == 280.0
     assert out['history_as_of'] == last_day.isoformat()
     assert out['note'] is None and out['texts']['headline'].startswith('약세장')
+    assert len(out['facts']['chart']['closes']) == F.CHART_DAYS
 
 
 def test_texts_read_naturally():
     facts = F.compute_facts(_series(_cycle()))
     t = T.build_texts(facts)
-    assert t['headline'] == '약세장 · 가격 수준 매우 쌈 · 추세 하락'
+    assert t['headline'] == '약세장 · 매우 쌈 · 하락 추세'
     assert '1,200달러' in t['phase'] and t['phase'].endswith('바닥은 최고 종가 대비 -75%였습니다.')
     assert '이후 처음입니다' in t['valuation']
     assert '50일 평균' in t['trend'] and '하락 추세가 끝난' in t['trend']

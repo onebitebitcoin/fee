@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BtcStatusResponse } from '../../types';
-import { analogSummary, drawdownPos, fmtKstDateTime, fmtShortDate, summaryOf, trendTone, usd, zoneTone } from './btcStatus';
+import { chartPaths, drawdownPos, fmtKstDateTime, fmtShortDate, summaryOf, trendTone, usd, zoneTone } from './btcStatus';
 
 const base = {
   texts: { headline: '약세장 · 가격 수준 매우 쌈 · 추세 하락', phase_label: '약세장', phase: '', valuation: '', trend: '', analogs: '' },
@@ -9,14 +9,16 @@ const base = {
 
 describe('btcStatus', () => {
   it('LLM 해설이 있으면 그 제목과 본문을, 없으면 템플릿 제목만 쓴다', () => {
-    expect(summaryOf(base)).toEqual({ headline: '약세장 · 가격 수준 매우 쌈 · 추세 하락', body: null, byLlm: false });
-    const withNote = { ...base, note: { headline: '싸지만 하락 중', body: '본문', generated_at: '', model: 'sonnet', source: 'llm' } };
-    expect(summaryOf(withNote as BtcStatusResponse)).toEqual({ headline: '싸지만 하락 중', body: '본문', byLlm: true });
+    expect(summaryOf(base)).toEqual({ headline: '약세장 · 가격 수준 매우 쌈 · 추세 하락', byLlm: false });
+    const withNote = { ...base, note: { headline: '싸지만 하락 중', generated_at: '', model: 'sonnet', source: 'llm' } };
+    expect(summaryOf(withNote as BtcStatusResponse)).toEqual({ headline: '싸지만 하락 중', byLlm: true });
   });
 
-  it('과거 비슷했던 때를 한 줄로 줄인다', () => {
-    expect(analogSummary({ days: 396, episodes: 5, up_pct: 98, worst_dip_pct: -48 })).toBe('1년 뒤 오름 98% · 그 사이 최대 -48% · 5번');
-    expect(analogSummary({ days: 0, episodes: 0 })).toBe('같은 상태였던 날 없음');
+  it('가격과 50일 평균을 같은 눈금으로 그린다', () => {
+    const { price, sma } = chartPaths([100, 50, 0], [null, 100, 50], 104, 106);
+    expect(price).toBe('M2.0,3.0 L52.0,53.0 L102.0,103.0');
+    expect(sma).toBe('M52.0,3.0 L102.0,53.0');
+    expect(chartPaths([1], [null], 10, 10)).toEqual({ price: '', sma: '' });
   });
 
   it('하락률을 0~100 막대 위치로 바꾼다', () => {

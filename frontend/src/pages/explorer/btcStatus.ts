@@ -1,5 +1,5 @@
 // '지금 비트코인 상황' 카드의 순수 계산 함수. 판정 자체는 서버(btc_status_facts.py)가 하고, 화면은 색·위치·시각 표기만 정한다.
-import type { BtcStatusFacts, BtcStatusResponse } from '../../types';
+import type { BtcStatusResponse } from '../../types';
 
 /** 가격 수준 다섯 칸(매우 쌈 → 과열). 서버 VALUATION_ZONES 순서와 같다. */
 export const ZONE_LABELS = ['매우 쌈', '쌈', '보통', '비쌈', '과열'] as const;
@@ -37,16 +37,23 @@ export function fmtShortDate(isoDate: string): string {
   return `${m}.${d}`;
 }
 
-/** 맨 위 제목과 해설. LLM 해설이 있으면 그것을, 없으면 서버 템플릿 제목만 쓴다. */
-export function summaryOf(s: BtcStatusResponse): { headline: string; body: string | null; byLlm: boolean } {
-  if (s.note) return { headline: s.note.headline, body: s.note.body, byLlm: true };
-  return { headline: s.texts.headline, body: null, byLlm: false };
+/** 핵심 한 줄. LLM 한 줄이 있으면 그것을, 없으면 서버 템플릿 한 줄을 쓴다. */
+export function summaryOf(s: BtcStatusResponse): { headline: string; byLlm: boolean } {
+  return s.note ? { headline: s.note.headline, byLlm: true } : { headline: s.texts.headline, byLlm: false };
 }
 
 export const usd = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`;
 
-/** 과거 비슷했던 때 한 줄: '1년 뒤 오름 98% · 그 사이 최대 -48% · 5번'. 같은 상태였던 날이 없으면 그렇게 적는다. */
-export function analogSummary(a: BtcStatusFacts['analogs']): string {
-  if (!a.days || a.up_pct === undefined || a.worst_dip_pct === undefined) return '같은 상태였던 날 없음';
-  return `1년 뒤 오름 ${a.up_pct}% · 그 사이 최대 ${a.worst_dip_pct}% · ${a.episodes}번`;
+/** 추세 미니 차트 경로. 가격과 50일 평균을 같은 세로 눈금으로 그린다(평균이 없는 앞부분은 건너뛴다). */
+export function chartPaths(closes: number[], sma: (number | null)[], w: number, h: number): { price: string; sma: string } {
+  const vals = [...closes, ...sma.filter((v): v is number => v !== null)];
+  if (closes.length < 2 || vals.length === 0) return { price: '', sma: '' };
+  const hi = Math.max(...vals), lo = Math.min(...vals), span = hi - lo || 1;
+  const x = (i: number) => ((i / (closes.length - 1)) * (w - 4) + 2).toFixed(1);
+  const y = (v: number) => (((hi - v) / span) * (h - 6) + 3).toFixed(1);
+  const line = (pts: [number, number][]) => pts.map(([i, v], k) => `${k ? 'L' : 'M'}${x(i)},${y(v)}`).join(' ');
+  return {
+    price: line(closes.map((v, i) => [i, v])),
+    sma: line(sma.flatMap((v, i) => (v === null ? [] : [[i, v] as [number, number]]))),
+  };
 }
