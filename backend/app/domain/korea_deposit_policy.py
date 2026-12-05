@@ -375,9 +375,7 @@ def _fmt_krw(value: int) -> str:
 
 
 def personal_wallet_gate(exchange: str, amount_krw: float) -> dict | None:
-    """개인 지갑에서 이 거래소로 입금할 때 걸리는 관문.
-
-    걸리는 게 없으면 None 을 돌려준다(기준 금액 미만이라 그대로 입금되는 경우).
+    """개인 지갑에서 이 거래소로 입금할 때 걸리는 관문. 금액과 무관하게 항상 관문을 돌려준다.
 
     반환 dict 는 기존 게이트맨 레지스트리와 같은 모양(level/label/desc/source)이라
     화면이 두 가지를 같은 컴포넌트로 그릴 수 있다.
@@ -393,15 +391,17 @@ def personal_wallet_gate(exchange: str, amount_krw: float) -> dict | None:
             'source_url': None,
         }
 
-    # 기준 금액이 있고 그보다 적으면 별도 절차 없이 입금된다.
-    if policy.threshold_krw is not None and amount_krw < policy.threshold_krw:
-        return None
+    # 규정상으로는 기준 금액(100만원) 미만이면 절차 없이 입금된다. 그러나 실제로는 등록하지 않은
+    # 개인지갑의 입금이 금액과 관계없이 보류·반환되기 쉬워, 금액과 무관하게 관문을 붙인다(운영자 판단).
+    # amount_krw 는 호출부와의 호환을 위해 받기만 한다.
+    del amount_krw
 
     threshold_text = (
-        f'{_fmt_krw(policy.threshold_krw)} 이상 입금은'
+        f'규정상 {_fmt_krw(policy.threshold_krw)} 이상 입금은'
         if policy.threshold_krw is not None
-        else '금액과 무관하게 모든 입금은'
+        else '규정상 금액과 무관하게 모든 입금은'
     )
+    in_practice = ' 실제로는 금액이 작아도 등록하지 않은 지갑의 입금은 보류되거나 반환되기 쉽습니다.'
 
     # 등록 가능한 지갑 중 비트코인을 담을 수 있는 게 하나도 없으면 절차를 밟아도 뚫리지 않는다.
     if not policy.bitcoin_capable_wallets:
@@ -411,7 +411,7 @@ def personal_wallet_gate(exchange: str, amount_krw: float) -> dict | None:
             'level': 'blocked',
             'label': '비트코인 개인지갑 입금 불가',
             'desc': (
-                f'{threshold_text} 등록·인증된 개인지갑에서만 받습니다. '
+                f'{threshold_text} 등록·인증된 개인지갑에서만 받습니다.{in_practice} '
                 f'등록할 수 있는 지갑은 {wallets}인데 모두 비트코인 온체인 주소를 만들지 못해, '
                 f'개인 지갑의 BTC 를 이 거래소로 곧장 보낼 수 없습니다. '
                 f'미등록 지갑에서 보내면 {policy.unregistered_outcome}'
@@ -426,7 +426,7 @@ def personal_wallet_gate(exchange: str, amount_krw: float) -> dict | None:
         'level': 'required',
         'label': '입금 지갑 사전 등록 필요',
         'desc': (
-            f'{threshold_text} 등록·인증된 개인지갑에서만 받습니다. '
+            f'{threshold_text} 등록·인증된 개인지갑에서만 받습니다.{in_practice} '
             f'등록 가능한 지갑 중 비트코인을 담을 수 있는 것은 {btc_wallets}입니다. '
             f'다만 거래소가 이 지갑들의 비트코인 네트워크 주소까지 등록받는지는 확인하지 못했으니, '
             f'보내기 전에 등록이 되는지 먼저 확인하세요. '

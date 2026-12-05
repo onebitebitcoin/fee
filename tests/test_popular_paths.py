@@ -86,7 +86,8 @@ def _sell(korean, variant, coin, network, fee, *, gates=(), exit_mode='onchain')
     }
 
 
-def test_sell_excludes_blocked_deposit_but_keeps_conditional_ones():
+def test_sell_excludes_blocked_and_registration_required_deposits():
+    # TOP 5 는 사용자의 지갑 등록 여부를 모른다. 등록하지 않으면 개인 지갑 직접 입금은 사실상 막히므로 뺀다.
     by_global = {'binance': {'all_paths': [
         _sell('upbit', 'btc_direct', 'BTC', 'Bitcoin', 517, gates=[{'level': 'blocked'}]),
         _sell('bithumb', 'btc_direct', 'BTC', 'Bitcoin', 437, gates=[{'level': 'required'}]),
@@ -97,11 +98,9 @@ def test_sell_excludes_blocked_deposit_but_keeps_conditional_ones():
     out = select_popular_paths(by_global, 'sell')
 
     assert [(p['korean_exchange'], p['route_variant']) for p in out] == [
-        ('bithumb', 'btc_direct'),
         ('upbit', 'usdt_via_global'),
     ]
-    assert out[0]['global_exchange'] is None
-    assert out[1]['global_exchange'] == 'binance'
+    assert out[0]['global_exchange'] == 'binance'
 
 
 def test_limit_caps_result():

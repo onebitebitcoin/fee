@@ -38,7 +38,7 @@ export function gateSeverity(gates: DepositGate[]): DepositGateLevel | null {
 }
 
 /**
- * 추천 목록에서 아래로 내릴 경로인지.
+ * 지금 실행할 수 없는 경로인지(추천 목록·마법사·대안 제안에서 뺀다).
  *
  * `blocked`·`required` 만 내린다. `unknown` 은 배지로만 알리고 순서를 건드리지 않는다.
  * 현재 확인된 규정이 적어 대부분의 경로가 `unknown` 인데, 이것까지 내리면 목록 전체가
@@ -66,20 +66,14 @@ export const GATE_BADGE_CLASS: Record<DepositGateLevel, string> = {
 };
 
 /**
- * 입금 관문이 있는 경로를 목록 아래로 내린다.
+ * 실제로 입금할 수 없는 경로를 목록에서 뺀다(팔 때).
  *
- * 수수료 정렬(`dedupAndSortPaths`)이 끝난 뒤에 적용하는 별도 단계다. 수수료 정렬 자체를
- * 건드리면 살 때의 추천 순서까지 달라지고, 그 순서를 고정한 golden 회귀 테스트가 깨진다.
- * 같은 구간 안에서는 원래의 수수료 순서를 그대로 유지한다(안정 정렬).
+ * 개인 지갑에서 국내 거래소로 곧장 보내는 입금은 지갑을 미리 등록하지 않으면 사실상 받아 주지 않는다.
+ * 예전에는 이런 경로를 목록 아래로 내리기만 했는데, 쓸 수 없는 경로가 목록에 남아 있으면
+ * 수수료가 싸 보여 오해를 부른다. 그래서 `blocked` 는 항상, `required` 는 등록하지 않았을 때 뺀다.
+ * 지갑 등록 시 더 싸지는 경로는 결과 화면의 조건부 제안(`computeConditionalAltPath`)이 따로 알린다.
+ * 수수료 정렬(`dedupAndSortPaths`) 뒤에 적용하며, 남은 경로의 순서는 바꾸지 않는다.
  */
-export function sortByDepositGate<T extends CheapestPathEntry>(
-  paths: T[],
-  walletRegistered: boolean,
-): T[] {
-  const clean: T[] = [];
-  const demoted: T[] = [];
-  for (const p of paths) {
-    (isPathDemoted(p, walletRegistered) ? demoted : clean).push(p);
-  }
-  return [...clean, ...demoted];
+export function excludeUndeliverable<T extends CheapestPathEntry>(paths: T[], walletRegistered: boolean): T[] {
+  return paths.filter(p => !isPathDemoted(p, walletRegistered));
 }

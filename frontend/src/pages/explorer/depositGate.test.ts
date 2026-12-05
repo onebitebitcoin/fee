@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeGates, gateSeverity, isPathDemoted, sortByDepositGate } from './depositGate';
+import { activeGates, excludeUndeliverable, gateSeverity, isPathDemoted } from './depositGate';
 import type { CheapestPathEntry, DepositGate, DepositGateLevel } from '../../types';
 
 function gate(level: DepositGateLevel, kind: DepositGate['kind'] = 'personal_wallet'): DepositGate {
@@ -76,24 +76,22 @@ describe('isPathDemoted — 목록 아래로 내릴 경로', () => {
   });
 });
 
-describe('sortByDepositGate — 관문 경로를 아래로', () => {
-  it('막힌 경로가 더 싸도 아래로 내려간다', () => {
-    const cheapBlocked = path({ path_id: 'cheap-blocked', total_fee_krw: 2350, deposit_gates: [gate('blocked')] });
-    const pricyClean = path({ path_id: 'pricy-clean', total_fee_krw: 7981, deposit_gates: [] });
-    const out = sortByDepositGate([cheapBlocked, pricyClean], false);
-    expect(out.map(p => p.path_id)).toEqual(['pricy-clean', 'cheap-blocked']);
+describe('excludeUndeliverable — 실제로 입금할 수 없는 경로를 뺀다', () => {
+  const clean = path({ path_id: 'clean', deposit_gates: [] });
+  const blocked = path({ path_id: 'blocked', deposit_gates: [gate('blocked')] });
+  const required = path({ path_id: 'required', deposit_gates: [gate('required')] });
+  const unknown = path({ path_id: 'unknown', deposit_gates: [gate('unknown', 'third_party')] });
+
+  it('지갑을 등록하지 않았으면 입금 불가와 등록 필요 경로를 모두 뺀다', () => {
+    expect(excludeUndeliverable([blocked, clean, required, unknown], false).map(p => p.path_id)).toEqual(['clean', 'unknown']);
   });
 
-  it('같은 구간 안에서는 원래 순서를 유지한다 (안정 정렬)', () => {
-    const a = path({ path_id: 'a', deposit_gates: [] });
-    const b = path({ path_id: 'b', deposit_gates: [] });
-    const c = path({ path_id: 'c', deposit_gates: [gate('blocked')] });
-    const d = path({ path_id: 'd', deposit_gates: [gate('required')] });
-    expect(sortByDepositGate([a, c, b, d], false).map(p => p.path_id)).toEqual(['a', 'b', 'c', 'd']);
+  it('지갑을 등록했으면 등록 필요 경로는 남기고 입금 불가 경로만 뺀다', () => {
+    expect(excludeUndeliverable([blocked, clean, required], true).map(p => p.path_id)).toEqual(['clean', 'required']);
   });
 
   it('관문이 없으면 순서를 바꾸지 않는다 (살 때)', () => {
     const paths = [path({ path_id: '1' }), path({ path_id: '2' }), path({ path_id: '3' })];
-    expect(sortByDepositGate(paths, false).map(p => p.path_id)).toEqual(['1', '2', '3']);
+    expect(excludeUndeliverable(paths, false).map(p => p.path_id)).toEqual(['1', '2', '3']);
   });
 });

@@ -433,8 +433,8 @@ export function RecommendationStep() {
           return visible.map((p, i) => {
             const level = gateSeverity(activeGates(p, walletRegistered));
             const isBest = i === firstEnabledIdx;
-            // 최저 대비 차액. 관문 때문에 아래로 내려간 경로는 수수료 순서가 아니므로
-            // 차액을 붙이면 음수가 '+'로 찍혀 더 싼 것처럼 읽힌다. 그래서 생략한다.
+            // 최저 대비 차액. 실행할 수 없는 경로는 목록에서 이미 빠지지만(excludeUndeliverable),
+            // 혹시 남더라도 차액을 붙이면 더 싼 것처럼 읽히므로 생략한다.
             const diff = cheapestFee != null ? Math.round(p.total_fee_krw - cheapestFee) : 0;
             const showDiff = !p.disabled && i > firstEnabledIdx && diff >= 1
               && !isPathDemoted(p, walletRegistered);

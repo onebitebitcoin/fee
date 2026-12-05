@@ -24,9 +24,12 @@ UNDER_THRESHOLD = 500_000
 
 class TestPersonalWalletGate:
     @pytest.mark.parametrize('exchange', KOREA_EXCHANGES)
-    def test_기준_금액_미만이면_관문이_없다(self, exchange):
-        # 다섯 곳 모두 100만원 미만 입금은 별도 검증 없이 받는다.
-        assert personal_wallet_gate(exchange, UNDER_THRESHOLD) is None
+    def test_기준_금액_미만이어도_관문이_있다(self, exchange):
+        # 규정상 기준은 100만원이지만, 실제로는 등록하지 않은 개인지갑의 입금이 금액과 무관하게
+        # 보류·반환되기 쉬워서 금액과 상관없이 등록을 전제로 안내한다(0.21.1, 운영자 판단).
+        gate = personal_wallet_gate(exchange, UNDER_THRESHOLD)
+        assert gate is not None and gate['level'] in ('required', 'blocked')
+        assert gate == personal_wallet_gate(exchange, OVER_THRESHOLD)
 
     @pytest.mark.parametrize('exchange', KOREA_EXCHANGES)
     def test_기준_금액_이상이면_관문이_생긴다(self, exchange):

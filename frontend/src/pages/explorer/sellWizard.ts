@@ -12,6 +12,7 @@ import type { AllData, GlobalExchange } from './constants';
 import { GLOBAL_EXCHANGES, bestByFee } from './constants';
 import type { CoinType } from './flow';
 import { isLightningPath, receivedAmount } from './pathMode';
+import { isPathDemoted } from './depositGate';
 import { computeSwapServiceOptions, type SwapServiceOption } from './derivations';
 
 export interface SellSelection {
@@ -21,10 +22,12 @@ export interface SellSelection {
   global: GlobalExchange | null;
   network: string | null;
   domestic: string | null;
+  /** 보낼 지갑을 국내 거래소에 등록했다는 사용자의 선언. 등록하지 않았으면 직접 입금 경로를 뺀다 */
+  walletRegistered: boolean;
 }
 
 export const EMPTY_SELL_SELECTION: SellSelection = {
-  sendMethod: null, swapSvc: null, coin: null, global: null, network: null, domestic: null,
+  sendMethod: null, swapSvc: null, coin: null, global: null, network: null, domestic: null, walletRegistered: false,
 };
 
 /**
@@ -33,6 +36,7 @@ export const EMPTY_SELL_SELECTION: SellSelection = {
  * BTC 직접 경로는 해외 거래소와 무관해 모든 해외 거래소 응답에 똑같이 실리므로
  * 첫 번째 응답에서만 가져온다. USDT 경유 경로는 해외 거래소별 응답에서 가져온다.
  * 출금 정지로 강제계산된 참고용 경로(disabled)는 선택지 계산에서 뺀다.
+ * 지갑을 등록하지 않았으면 등록이 필요한 직접 입금 경로를, 입금 불가 경로는 항상 뺀다(`isPathDemoted`).
  */
 function candidates(
   allData: AllData | null,
@@ -55,7 +59,8 @@ function candidates(
     (sel.sendMethod === null || isLightningPath(p, 'sell') === (sel.sendMethod === 'lightning')) &&
     (sel.swapSvc === null || p.lightning_exit_provider === sel.swapSvc) &&
     (sel.network === null || p.network === sel.network) &&
-    (sel.domestic === null || p.korean_exchange === sel.domestic),
+    (sel.domestic === null || p.korean_exchange === sel.domestic) &&
+    !isPathDemoted(p, sel.walletRegistered),
   );
 }
 
@@ -77,7 +82,7 @@ export function sellCoinOptions(
   allData: AllData | null,
   sel: SellSelection,
 ): { coin: CoinType; best: CheapestPathEntry }[] {
-  const upstream = { ...EMPTY_SELL_SELECTION, sendMethod: sel.sendMethod, swapSvc: sel.swapSvc };
+  const upstream = { ...EMPTY_SELL_SELECTION, sendMethod: sel.sendMethod, swapSvc: sel.swapSvc, walletRegistered: sel.walletRegistered };
   const opts: { coin: CoinType; best: CheapestPathEntry }[] = [];
   for (const coin of ['USDT', 'BTC'] as const) {
     const best = bestByFee(candidates(allData, { ...upstream, coin }), 'sell');
@@ -91,7 +96,7 @@ export function sellGlobalOptions(
   allData: AllData | null,
   sel: SellSelection,
 ): { exchange: GlobalExchange; best: CheapestPathEntry }[] {
-  const upstream = { ...EMPTY_SELL_SELECTION, sendMethod: sel.sendMethod, swapSvc: sel.swapSvc, coin: sel.coin };
+  const upstream = { ...EMPTY_SELL_SELECTION, sendMethod: sel.sendMethod, swapSvc: sel.swapSvc, coin: sel.coin, walletRegistered: sel.walletRegistered };
   return GLOBAL_EXCHANGES
     .map(exchange => ({ exchange, best: bestByFee(candidates(allData, { ...upstream, global: exchange }), 'sell') }))
     .filter((o): o is { exchange: GlobalExchange; best: CheapestPathEntry } => o.best !== null)
@@ -103,7 +108,7 @@ export function sellGlobalOptions(
 }
 
 function networkUpstream(sel: SellSelection): SellSelection {
-  return { ...EMPTY_SELL_SELECTION, sendMethod: sel.sendMethod, swapSvc: sel.swapSvc, coin: sel.coin, global: sel.global };
+  return { ...EMPTY_SELL_SELECTION, sendMethod: sel.sendMethod, swapSvc: sel.swapSvc, coin: sel.coin, global: sel.global, walletRegistered: sel.walletRegistered };
 }
 
 /** 네트워크 단계: 고른 해외 거래소에서 USDT 를 국내로 보낼 망. 망마다 가장 싼 경로를 대표로 둔다. */

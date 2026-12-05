@@ -14,7 +14,7 @@ import type { AllData, GlobalExchange } from './constants';
 import { GLOBAL_EXCHANGES, DOMESTIC_INFO } from './constants';
 import { flattenPaths, dedupAndSortPaths, filterRecommendedPaths, excludeUsdtNetworks } from './recommend';
 import { isLightningPath } from './pathMode';
-import { sortByDepositGate } from './depositGate';
+import { excludeUndeliverable } from './depositGate';
 import { useExchangeMetadata } from './useExchangeMetadata';
 import { loadSavedMode, saveMode, applyModeTheme } from './modeStorage';
 import {
@@ -265,15 +265,15 @@ function useExplorerValue() {
   const allRecommendedPaths = useMemo(() => dedupAndSortPaths(allPaths, mode), [allPaths, mode]);
 
   // 필터 적용 결과 (화면 표시용)
-  // 망 제외 → 수수료 정렬(dedup) → 제외 필터 → 입금 관문 정렬 순서로 적용한다.
+  // 망 제외 → 수수료 정렬(dedup) → 제외 필터 → 입금 관문 제외 순서로 적용한다.
   // 망 제외만 dedup 앞에 있는 이유는 dedup 이 (국내, 해외) 조합당 가장 싼 망 하나만 남기기 때문이다.
   // 뒤에서 빼면 조합이 통째로 사라지고, 앞에서 빼야 다음으로 싼 망이 대표로 올라온다.
-  // 관문 정렬을 마지막에 두어야 수수료 순서를 유지한 채 실행 불가능한 경로만 아래로 내려간다.
+  // 입금 관문 제외를 마지막에 두어 수수료 순서를 유지한 채 실행할 수 없는 경로만 빠진다.
   const topRecommendedPaths = useMemo(() => {
     const listed = mode === 'sell' && excludeNetworks.size
       ? dedupAndSortPaths(excludeUsdtNetworks(allPaths, excludeNetworks), mode)
       : allRecommendedPaths;
-    return sortByDepositGate(
+    return excludeUndeliverable(
       filterRecommendedPaths(listed, {
         mode, destinationFilter, excludeExchanges, excludeGlobalExchanges, excludeServices,
         excludeOnchain, excludeLightning, excludeDisabled,
@@ -294,8 +294,8 @@ function useExplorerValue() {
   // 국내 거래소를 먼저 고르는 살 때의 파생 함수를 쓸 수 없다. 선택지는 sellWizard.ts 가 계산한다.
   const isSell = mode === 'sell';
   const sellSel: SellSelection = useMemo(
-    () => ({ sendMethod: btcMethod, swapSvc, coin, global, network, domestic }),
-    [btcMethod, swapSvc, coin, global, network, domestic]);
+    () => ({ sendMethod: btcMethod, swapSvc, coin, global, network, domestic, walletRegistered }),
+    [btcMethod, swapSvc, coin, global, network, domestic, walletRegistered]);
 
   const domesticOptions = useMemo(
     () => isSell

@@ -332,13 +332,12 @@ def test_코인원_BTC_직접_입금은_등록하면_가능할_수_있어_requir
     assert [g['level'] for g in paths[0]['deposit_gates']] == ['required']
 
 
-def test_소액_BTC_직접_입금은_관문이_없다():
-    """업비트는 100만원 미만 입금을 별도 검증 없이 받는다."""
-    # 0.005 BTC × 1.3억 = 65만원 → 기준 금액 미만
+def test_소액_BTC_직접_입금에도_관문이_붙는다():
+    """규정상 100만원 미만은 검증 없이 받지만, 실제로는 미등록 지갑 입금이 보류되기 쉬워 금액과 무관하게 관문을 붙인다."""
+    # 0.005 BTC × 1.3억 = 65만원 → 규정상 기준 금액 미만
     result = _sell_with_gates(amount_btc=0.005)
-    paths = _paths_of(result, 'btc_direct', 'upbit')
-    assert paths
-    assert paths[0]['deposit_gates'] == []
+    assert [g['level'] for g in _paths_of(result, 'btc_direct', 'upbit')[0]['deposit_gates']] == ['blocked']
+    assert [g['level'] for g in _paths_of(result, 'btc_direct', 'coinone')[0]['deposit_gates']] == ['required']
 
 
 def test_업비트_USDT_경유는_바이낸스발_입금이_허용되어_관문이_없다():

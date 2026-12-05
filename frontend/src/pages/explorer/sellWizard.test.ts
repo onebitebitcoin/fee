@@ -188,3 +188,23 @@ describe('결과 경로', () => {
     expect(sellResultPath(fixture, sel({ sendMethod: 'onchain', coin: 'BTC' }))).toBeNull();
   });
 });
+
+describe('지갑 등록 여부', () => {
+  const gated = data({
+    binance: resp('binance', [
+      { ...btcOnchain('upbit', 900), deposit_gates: [{ kind: 'personal_wallet', level: 'blocked', label: '', desc: '' }] },
+      { ...btcOnchain('bithumb', 800), deposit_gates: [{ kind: 'personal_wallet', level: 'required', label: '', desc: '' }] },
+      usdt('upbit', 'TRC20', 1200),
+    ]),
+  });
+
+  it('등록하지 않았으면 개인 지갑에서 국내 거래소로 곧장 보내는 경로가 선택지에 없다', () => {
+    expect(sellCoinOptions(gated, sel({ sendMethod: 'onchain' })).map(o => o.coin)).toEqual(['USDT']);
+  });
+
+  it('등록했으면 등록 필요 경로는 고를 수 있고, 입금 불가 거래소는 여전히 빠진다', () => {
+    const s = sel({ sendMethod: 'onchain', walletRegistered: true });
+    expect(sellCoinOptions(gated, s).map(o => o.coin).sort()).toEqual(['BTC', 'USDT']);
+    expect(sellDomesticOptions(gated, { ...s, coin: 'BTC' }, {}).map(o => o.exchange)).toEqual(['bithumb']);
+  });
+});

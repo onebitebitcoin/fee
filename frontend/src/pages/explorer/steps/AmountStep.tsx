@@ -132,6 +132,7 @@ export function AmountStep() {
                       <p className="text-[10px] text-label-tertiary mt-0.5 leading-relaxed">
                         국내 거래소는 등록·인증된 지갑에서 온 입금만 바로 반영합니다.
                         등록하지 않은 지갑에서 보내면 입금이 보류되거나 증빙 심사를 거칩니다.
+                        아직 안 했다면 지갑에서 국내 거래소로 곧장 보내는 경로는 빼고 보여 드립니다.
                       </p>
                       <div className="seg-ctrl grid grid-cols-2 mt-2.5">
                         {([

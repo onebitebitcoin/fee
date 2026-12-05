@@ -7,8 +7,8 @@
 - 국내 거래소 ↔ 해외 거래소 USDT 전송 + 해외 거래소 ↔ 개인 지갑 온체인 BTC 전송
 
 지금 쓸 수 없는 경로는 뺀다: 네트워크 점검으로 출금이 막혀 수수료만 강제로 계산한 경로(`disabled`)와,
-팔 때 국내 거래소가 그 입금을 받지 않는 것이 확인된 경로(`blocked` 입금 관문)다.
-'지갑 등록 필요'(`required`) 같은 조건부 경로는 조건을 붙여 보여 주도록 남긴다.
+팔 때 국내 거래소가 그 입금을 받지 않는 경로(`blocked`)와 지갑을 미리 등록해야 하는 경로(`required`)다.
+TOP 5 는 사용자가 지갑을 등록했는지 모르고, 등록하지 않으면 개인 지갑 직접 입금은 사실상 막히기 때문이다.
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ def _is_simple(p: dict[str, Any]) -> bool:
 def _is_usable(p: dict[str, Any]) -> bool:
     if p.get('disabled'):
         return False
-    return not any(g.get('level') == 'blocked' for g in p.get('deposit_gates') or [])
+    return not any(g.get('level') in ('blocked', 'required') for g in p.get('deposit_gates') or [])
 
 
 def _candidates(by_global: dict[str, Any]):
