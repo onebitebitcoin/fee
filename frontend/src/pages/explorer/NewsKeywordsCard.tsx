@@ -1,7 +1,7 @@
 // 첫 화면 비트코인 주요 이슈 카드. my-news 가 같은 사건 기사를 묶어 이름 붙인 순위를 보여 준다.
 // 평소에는 실시간 검색어처럼 한 줄씩 넘어가고, 누르면 1~10위가 펼쳐진다. 순위를 누르면 그 사건의 최신 기사가 나온다.
 import { useEffect, useState } from 'react';
-import { CaretDown, CaretRight } from '@phosphor-icons/react';
+import { ArrowSquareOut, CaretDown, CaretRight } from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import type { NewsKeyword, NewsKeywordsResponse } from '../../types';
 import { fmtTimeKst, isSurging, maxIssueCount, parseNewsTime, windowLabel } from './marketOverview';
@@ -9,6 +9,7 @@ import { fmtTimeKst, isSurging, maxIssueCount, parseNewsTime, windowLabel } from
 const REFRESH_MS = 5 * 60 * 1000;
 const ROLL_MS = 2600;
 const TOP_N = 10;
+const DAILY_CARD_NEWS_URL = 'https://daily.onebitebitcoin.com';
 
 export function NewsKeywordsCard() {
   const [data, setData] = useState<NewsKeywordsResponse | null>(null);
@@ -81,9 +82,21 @@ export function NewsKeywordsCard() {
       )}
 
       {open && (
-        <ol className="mt-1">
-          {rank.map((k, i) => <KeywordRow key={k.name} k={k} rank={i + 1} max={maxIssueCount(rank)} />)}
-        </ol>
+        <>
+          <ol className="mt-1">
+            {rank.map((k, i) => <KeywordRow key={k.name} k={k} rank={i + 1} max={maxIssueCount(rank)} />)}
+          </ol>
+          {/* 같은 운영자가 매일 아침 발행하는 비트코인 카드뉴스로 연결한다 */}
+          <a
+            href={DAILY_CARD_NEWS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 w-full h-9 flex items-center justify-center gap-1.5 rounded-xl bg-acc-brand/10 text-[12px] font-semibold text-acc-brand hover:bg-acc-brand/15"
+          >
+            오늘의 카드뉴스 보기
+            <ArrowSquareOut className="w-3.5 h-3.5" weight="bold" />
+          </a>
+        </>
       )}
     </div>
   );
