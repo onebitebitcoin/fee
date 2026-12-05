@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     telegram_chat_id: str = ''
     # my-news 가 내보내는 비트코인 주요 이슈(같은 사건 기사 묶음) 순위 파일. 운영 컨테이너는 읽기 전용 마운트한다.
     mynews_keywords_path: Path = Path('/data/mynews/btc_issues.json')
+    # 서버 호스트 타이머(scripts/btc_status_note.py, claude -p)가 쓰는 '지금 비트코인 상황' LLM 해설 파일. 읽기 전용 마운트.
+    btc_note_path: Path = Path('/data/btc-note/btc_note.json')
 
     @property
     def cors_origin_list(self) -> list[str]:

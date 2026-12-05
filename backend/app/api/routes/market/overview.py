@@ -1,9 +1,10 @@
-"""첫 화면 시세 카드 보강 — 24시간 가격 추이와 선물 시장 신호(펀딩비·미결제약정)."""
+"""첫 화면 시세 카드 보강 — 24시간 가격 추이와 '지금 비트코인 상황'(국면·가격 수준·추세·과거 비교)."""
 import logging
 
 from fastapi import APIRouter, HTTPException
 
-from backend.app.services import btc_trend_service, derivatives_service
+from backend.app.core.config import get_settings
+from backend.app.services import btc_status_service, btc_trend_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -15,11 +16,13 @@ def get_btc_24h() -> dict:
         trend = btc_trend_service.get_btc_24h_trend()
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f'가격 추이를 불러오지 못했습니다: {exc}') from exc
-    # 선물 신호는 보조 정보라서 실패해도 가격은 그대로 보여 주고, 화면에는 실패 문구를 띄운다
+    return {'price': trend}
+
+
+@router.get('/btc-status')
+def get_btc_status() -> dict:
     try:
-        derivatives = derivatives_service.get_derivatives_summary()
-        derivatives_error = None
+        return btc_status_service.get_btc_status(get_settings().btc_note_path)
     except Exception as exc:
-        logger.warning('derivatives summary failed: %s', exc)
-        derivatives, derivatives_error = None, str(exc)
-    return {'price': trend, 'derivatives': derivatives, 'derivatives_error': derivatives_error}
+        logger.warning('btc status failed: %s', exc)
+        raise HTTPException(status_code=502, detail=f'비트코인 상황을 계산하지 못했습니다: {exc}') from exc

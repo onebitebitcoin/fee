@@ -436,17 +436,39 @@ export type BoardListResponse = {
 export interface BtcTrendPoint { t: string; close: number }
 export interface Btc24hResponse {
   price: { source: string; points: BtcTrendPoint[]; open: number; last: number; high: number; low: number; change_pct: number };
-  /** 바이낸스 BTCUSDT 무기한 펀딩비·미결제약정. 받지 못하면 null 이고 derivatives_error 에 이유가 온다. */
-  derivatives: DerivativesSummary | null;
-  derivatives_error: string | null;
 }
-export interface DerivativesSummary {
-  source: string;
-  funding_rate_pct: number;
-  next_funding_time: string;
-  oi_btc: number;
-  oi_usd: number;
-  oi_change_pct: number;
+
+// ── 지금 비트코인 상황 (GET /market/btc-status) ─────────────────────────────
+export interface BtcStatusFacts {
+  price: number;
+  phase: {
+    ath: number; ath_date: string; drawdown_pct: number; days_since_ath: number;
+    past_bottoms: { date: string; drawdown_pct: number }[];
+  };
+  valuation: {
+    mvrv: number; realized_price: number; vs_realized_pct: number; zone_index: number; zone: string; zone_desc: string;
+    cheaper_days_pct: number; history_from: string; last_seen_this_low: string | null;
+  };
+  /** state: 1 상승, -1 하락, 0 혼조 */
+  trend: {
+    state: 1 | -1 | 0; label: string; sma50: number; vs_sma50_pct: number; momentum_30d_pct: number;
+    days_on_this_side: number; above_sma50: boolean;
+  };
+  analogs: {
+    days: number; episodes: number; forward_days?: number; up_pct?: number; median_return_pct?: number;
+    median_dip_pct?: number; worst_dip_pct?: number;
+  };
+}
+export interface BtcStatusTexts { headline: string; phase_label: string; phase: string; valuation: string; trend: string; analogs: string }
+/** 서버 호스트 타이머가 claude -p 로 쓴 해설. 없거나 24시간 넘게 갱신되지 않으면 null 이고 화면은 템플릿 문장을 쓴다. */
+export interface BtcStatusNote { headline: string; body: string; generated_at: string; model: string | null; source: 'llm' }
+export interface BtcStatusResponse {
+  facts: BtcStatusFacts;
+  texts: BtcStatusTexts;
+  note: BtcStatusNote | null;
+  computed_at: string;
+  history_as_of: string;
+  sources: string[];
 }
 
 // ── 비트코인 뉴스 키워드 순위 (GET /news/keywords, my-news 내보내기) ─────────

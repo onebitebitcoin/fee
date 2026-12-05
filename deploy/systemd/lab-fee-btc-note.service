@@ -1,0 +1,18 @@
+# '지금 비트코인 상황' LLM 해설(claude -p) — 서버 사용자 유닛. 설치: deploy/systemd/README.md
+[Unit]
+Description=fee 지금 비트코인 상황 해설 (claude -p)
+OnFailure=lab-failure@%n.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/measly/fee
+Environment=PATH=/home/measly/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PYTHONUNBUFFERED=1
+Environment=BTC_NOTE_DIR=/home/measly/lab/fee-btc-note
+# claude 로그인이 만료돼도 해설이 끊기지 않도록, setup-token 토큰 파일이 있으면 읽는다(없어도 된다)
+EnvironmentFile=-/home/measly/lab/config/claude-oauth.env
+ExecStart=/usr/bin/python3 /home/measly/fee/scripts/btc_status_note.py
+Nice=10
+TimeoutStartSec=15min
+StandardOutput=append:/home/measly/lab/logs/fee-btc-note.log
+StandardError=append:/home/measly/lab/logs/fee-btc-note.log

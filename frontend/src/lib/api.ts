@@ -11,6 +11,7 @@ import type {
   LightningSwapFeeRow,
   LiveKimpResponse,
   Btc24hResponse,
+  BtcStatusResponse,
   NewsKeywordsResponse,
   NetworkChangesResponse,
   TickerRow,
@@ -106,6 +107,9 @@ export const api = {
 
   getBtc24h: (): Promise<Btc24hResponse> =>
     request('/api/v1/market/btc-24h'),
+
+  getBtcStatus: (): Promise<BtcStatusResponse> =>
+    request('/api/v1/market/btc-status'),
 
   getPopularPaths: (mode: import('../types').PathMode): Promise<import('../types').PopularPathsResponse> =>
     request(`/api/v1/market/path-finder/popular?mode=${mode}`),

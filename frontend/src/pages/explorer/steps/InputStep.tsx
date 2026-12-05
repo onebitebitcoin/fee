@@ -5,6 +5,7 @@ import { SPRING_FAST, fmtKst } from '../constants';
 import { ExFavicon } from '../ui';
 import { fmtEx } from '../../../lib/exchangeNames';
 import { useExplorer } from '../ExplorerContext';
+import { BtcStatusCard } from '../BtcStatusCard';
 import { BtcTrendSection } from '../BtcTrendSection';
 import { NewsKeywordsCard } from '../NewsKeywordsCard';
 import { PopularPathsCard } from '../PopularPathsCard';
@@ -235,11 +236,14 @@ export function InputStep() {
                         </div>
                       )}
                     </div>
-                    {/* 24시간 가격 추이 + 선물 시장 신호 */}
+                    {/* 24시간 가격 추이 */}
                     <BtcTrendSection />
                   </div>
                 </>
               )}
+
+              {/* 지금 비트코인 상황: 국면·가격 수준·추세·과거 비교 + LLM 해설 */}
+              <BtcStatusCard />
 
               {/* 비트코인 뉴스 키워드 (my-news 집계) */}
               <NewsKeywordsCard />

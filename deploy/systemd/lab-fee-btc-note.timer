@@ -1,0 +1,11 @@
+[Unit]
+Description=fee 지금 비트코인 상황 해설 6시간마다 (한국 시간 01·07·13·19시 30분)
+
+[Timer]
+# btc-daily(06:00)·ai-daily(06:10) 발행과 claude 사용 시간이 겹치지 않게 30분에 돈다
+OnCalendar=*-*-* 01,07,13,19:30:00
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

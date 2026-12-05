@@ -24,6 +24,8 @@ x-app-common: &app-common
   # 가는 네트워크 경로가 없어 파일로 받는다. 폴더째 마운트해야 원자적 rename 이 반영된다.
   volumes:
     - ${MYNEWS_EXPORT_DIR:-/home/measly/lab/my-news/data/export}:/data/mynews:ro
+    # 호스트 타이머(lab-fee-btc-note)가 claude -p 로 쓰는 '지금 비트코인 상황' 해설. 컨테이너에는 claude 가 없다.
+    - ${BTC_NOTE_DIR:-/home/measly/lab/fee-btc-note}:/data/btc-note:ro
   healthcheck:
     test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health', timeout=5)"]
     interval: 10s
