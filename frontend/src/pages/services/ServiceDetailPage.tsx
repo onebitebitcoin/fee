@@ -204,6 +204,9 @@ export default function ServiceDetailPage() {
               {fmtSats(node.swapFee.min_amount_sat) && <InfoRow k="최소 금액" v={fmtSats(node.swapFee.min_amount_sat)} />}
               {fmtSats(node.swapFee.max_amount_sat) && <InfoRow k="최대 금액" v={fmtSats(node.swapFee.max_amount_sat)} />}
               <InfoRow k="상태" v={node.swapFee.enabled ? '정상' : '중단'} />
+              {!node.swapFee.enabled && node.swapFee.error_message && (
+                <InfoRow k="중단 사유" v={node.swapFee.error_message} />
+              )}
               {node.swapFee.source_url && (
                 <InfoRow
                   k="출처"
@@ -234,7 +237,7 @@ export default function ServiceDetailPage() {
           <div className="space-y-0.5">
             <InfoRow
               k="CARF 첫 정보교환"
-              v={carf?.carfFirstExchange ?? (domesticInfo ? `${domesticInfo.carf}년` : globalInfo ? `${globalInfo.carf}년` : '정보 없음')}
+              v={carf?.carfFirstExchange ?? (domesticInfo ? `${domesticInfo.carf}년` : globalInfo ? (globalInfo.carf != null ? `${globalInfo.carf}년` : '확인 필요(미확인)') : '정보 없음')}
             />
             {carf?.carfDataCollectionStart && <InfoRow k="정보수집 시작" v={carf.carfDataCollectionStart} />}
             {carf?.koreaService && <InfoRow k="한국 서비스" v={carf.koreaService} />}
@@ -286,7 +289,8 @@ export default function ServiceDetailPage() {
         <Card label="출금 한도">
           <div className="space-y-0.5">
             <InfoRow
-              k="1회 한도 (KRW 환산)"
+              // 개인 지갑 직접 출금 기준. 해외 거래소로 보낼 때의 1회 한도는 기준이 달라 훨씬 크다
+              k="1회 한도 (개인 지갑 출금 기준)"
               v={domesticInfo.krw_per_tx_limit ? `₩${domesticInfo.krw_per_tx_limit.toLocaleString()}` : '제한 없음'}
             />
             <InfoRow

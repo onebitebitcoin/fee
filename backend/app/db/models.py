@@ -71,6 +71,8 @@ class WithdrawalFeeSnapshot(Base):
     fee_krw: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     min_withdrawal: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     max_withdrawal: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    # 출금 금액에 비례하는 수수료(%). 고정 수수료(fee)에 더해진다. 크라켄 라이트닝 0.1% 등. 없으면 None
+    fee_pct: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     suspension_reason: Mapped[Optional[str]] = mapped_column(String(256), nullable=True)

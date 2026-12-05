@@ -137,3 +137,11 @@ def test_온체인_입금형_서비스에는_채굴_수수료를_덮어쓰지_�
     assert fixed[('Boltz', 'onchain_to_ln')] == 282
     # 라이트닝→온체인 방향은 서비스가 온체인 출력을 만들므로 기존처럼 덮어쓴다.
     assert fixed[('Coinos', 'ln_to_onchain')] == 282
+
+
+def test_wos_최소_전송액은_3000sats다(mocker):
+    # 2026-12-06 공시문 기준 최소 전송액 0.00003 BTC = 3,000 sats. 스크래핑 실패 폴백에서도 유지한다.
+    mocker.patch.object(ls.requests, 'get', side_effect=RuntimeError('offline'))
+    result = ls.fetch_wos_fees()
+    assert result['min_amount_sat'] == 3_000
+    assert result['fee_pct'] == 1.95

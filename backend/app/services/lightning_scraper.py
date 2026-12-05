@@ -257,8 +257,10 @@ def fetch_wos_onchain_to_ln_fees() -> dict:
 def fetch_strike_fees() -> dict:
     """
     Strike Lightning 서비스 수수료 조회.
-    공개 API 없음. 공식 FAQ 기준 Lightning BTC-to-BTC 전송 시 Strike 마진 0%.
-    출처: https://strike.me/en/faq/what-fees-and-rates-apply-to-bitcoin-transactions-wr
+    공개 API 없음. 정적 값이다: fee_pct 0 은 'BTC-to-BTC 변환에 Strike 마진이 없다'는 가정이지
+    공식 확인값이 아니다. 공식 FAQ(strike.me/faq/what-fees-and-rates-apply-to-bitcoin-transactions/)
+    의 월 거래량별 거래 수수료 0.89%~0.49% 는 USD↔BTC 매매에 붙는 값이고, 라이트닝 송금의 추정 라우팅
+    수수료·온체인 출금 수수료의 요율은 문서에서 확인되지 않아 0 으로 둔다. 실제보다 싸게 계산될 수 있다.
     """
     return {
         'service_name': 'Strike',

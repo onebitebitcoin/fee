@@ -38,7 +38,7 @@ _STATIC_KYC: dict[str, KycStatus] = {
     'walletofsatoshi': 'non_kyc',
 }
 
-# 거래소(자산 무관) 최종 fallback — 국내 5개는 특금법 제5조(실명 KYC 의무),
+# 거래소(자산 무관) 최종 fallback — 국내 5개는 특금법 제5조의2(실명 KYC 의무),
 # 해외 7개는 각 거래소 ToS/FATF 권고안상 출금 시 KYC 필수(gatemanRegistry.ts 근거와 동일).
 # DB kyc_config에 개별 (거래소, 자산) 오버라이드가 있으면 그쪽이 우선한다.
 _STATIC_EXCHANGE_KYC: dict[str, KycStatus] = {

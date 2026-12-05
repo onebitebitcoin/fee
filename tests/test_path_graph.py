@@ -191,6 +191,22 @@ class TestWithdrawLeg:
         # Assert
         assert isinstance(result, Leg)
 
+    def test_proportional_fee_is_added_to_fixed_fee(self):
+        # Arrange: 크라켄 라이트닝처럼 고정 0 BTC + 금액의 0.1% 를 받는 출금
+        row = _wd_row(fee=0.0, fee_krw=None)
+        row.fee_pct = 0.1
+        # Act: 0.05 BTC 출금
+        result = withdraw_leg(row, 0.05, coin='BTC', price_krw=KRW_PER_BTC, usd_krw=USD_KRW)
+        # Assert: 0.05 × 0.1% = 0.00005 BTC 가 수수료로 빠진다
+        assert isinstance(result, Leg)
+        assert result.amount_out == pytest.approx(0.05 - 0.00005)
+        assert result.fee_krw == round(0.00005 * KRW_PER_BTC)
+
+    def test_row_without_fee_pct_keeps_fixed_fee_only(self):
+        row = _wd_row(fee=0.00001, fee_krw=1_400)
+        result = withdraw_leg(row, 0.05, coin='BTC', price_krw=KRW_PER_BTC, usd_krw=USD_KRW)
+        assert result.fee_krw == 1_400 and result.amount_out == pytest.approx(0.05 - 0.00001)
+
     def test_max_withdrawal_split_on_max_multiplies_fee(self):
         # Arrange: 0.025 BTC > max 0.01 → split_on_max로 ceil(0.025/0.01)=3회 분할
         row = _wd_row(fee=0.0002, fee_krw=28_000, max_withdrawal=0.01)

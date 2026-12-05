@@ -37,19 +37,19 @@ export const DOMESTIC_INFO: Record<string, DomesticInfo> = {
     source_note: '업비트 고객센터 공개 정보 기준 (레벨별 상이)',
   },
   bithumb: {
-    bank: 'NH농협은행', carf: 2027, country: '대한민국', url: 'https://bithumb.com', lightning: false,
+    bank: 'KB국민은행', carf: 2027, country: '대한민국', url: 'https://bithumb.com', lightning: false,
     krw_per_tx_limit: 1_000_000, btc_per_tx_max: 16, btc_daily_verified: 16,
     personal_wallet_req: '빗썸 앱 → 출금 → 개인지갑 사전 등록',
     source_note: '빗썸 공식 영문 고객지원 기준 (en.bithumb.com) — 1일 16 BTC 한도',
   },
   coinone: {
-    bank: '신한은행', carf: 2027, country: '대한민국', url: 'https://coinone.co.kr', lightning: false,
+    bank: '카카오뱅크', carf: 2027, country: '대한민국', url: 'https://coinone.co.kr', lightning: false,
     krw_per_tx_limit: 1_000_000, btc_per_tx_max: null, btc_daily_verified: 50,
     personal_wallet_req: '코인원 앱 → 자산 → 출금 → 주소록 등록',
     source_note: '코인원 공개 정보 기준 (추정, 실제 확인 권장)',
   },
   korbit: {
-    bank: '우리은행', carf: 2027, country: '대한민국', url: 'https://digitalx.miraeasset.com', lightning: false,
+    bank: '신한은행', carf: 2027, country: '대한민국', url: 'https://digitalx.miraeasset.com', lightning: false,
     krw_per_tx_limit: null, btc_per_tx_max: 5, btc_daily_verified: 10,
     personal_wallet_req: '디지털엑스 앱 → 출금 → 지갑 추가 (KYC 완료 필요)',
     source_note: '디지털엑스(구 코빗): 1회 KRW 제한 없음으로 추정 (확인 권장)',
@@ -66,7 +66,8 @@ export const DOMESTIC_INFO: Record<string, DomesticInfo> = {
 
 export interface GlobalInfo {
   country: string;
-  carf: number;
+  /** CARF 첫 정보교환 연도. null = 근거 미확인(화면에는 '확인 필요'로 표시) */
+  carf: number | null;
   risk: 'low' | 'med' | 'high';
   fatca: boolean;
   url: string;
@@ -76,12 +77,12 @@ export interface GlobalInfo {
 
 export const GLOBAL_INFO: Record<string, GlobalInfo> = {
   binance:  { country: 'UAE',    carf: 2028, risk: 'med',  fatca: false, url: 'https://binance.com',  lightning: true,  vol24hB: 200 },
-  okx:      { country: '세이셸', carf: 2028, risk: 'low',  fatca: false, url: 'https://okx.com',      lightning: true,  vol24hB: 40  },
-  bybit:    { country: 'UAE',    carf: 2028, risk: 'med',  fatca: false, url: 'https://bybit.com',    lightning: false, vol24hB: 30  },
-  bitget:   { country: '세이셸', carf: 2028, risk: 'low',  fatca: false, url: 'https://bitget.com',   lightning: true,  vol24hB: 10  },
+  okx:      { country: '세이셸', carf: null, risk: 'low',  fatca: false, url: 'https://okx.com',      lightning: true,  vol24hB: 40  },
+  bybit:    { country: 'UAE (두바이, VARA)', carf: null, risk: 'med',  fatca: false, url: 'https://bybit.com',    lightning: false, vol24hB: 30  },
+  bitget:   { country: '세이셸', carf: null, risk: 'low',  fatca: false, url: 'https://bitget.com',   lightning: true,  vol24hB: 10  },
   kraken:   { country: '미국',   carf: 2028, risk: 'med',  fatca: true,  url: 'https://kraken.com',   lightning: false, vol24hB: 5   },
   coinbase: { country: '미국',   carf: 2028, risk: 'high', fatca: true,  url: 'https://coinbase.com', lightning: false, vol24hB: 15  },
-  gate:     { country: '파나마', carf: 2028, risk: 'med',  fatca: false, url: 'https://gate.io',       lightning: false, vol24hB: 25  },
+  gate:     { country: '파나마', carf: 2028, risk: 'med',  fatca: false, url: 'https://gate.com',      lightning: false, vol24hB: 25  },
 };
 
 export const RISK_LABEL: Record<string, string> = { low: '낮음', med: '중간', high: '높음' };

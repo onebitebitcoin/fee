@@ -17,9 +17,9 @@ export function trendTone(state: number): string {
   return 'text-acc-orange';
 }
 
-/** 고점 대비 하락률(-66.4) → 막대 위 위치(0~100). 0%가 왼쪽 끝, -100%가 오른쪽 끝. */
-export function drawdownPos(pct: number): number {
-  return Math.max(0, Math.min(100, -pct));
+/** 고점 대비 하락률(-66.4) → 가격 수준 막대 위 위치(0~100). 오른쪽 끝(100)이 최고 종가, 왼쪽 끝(0)이 0원. */
+export function priceLevelPos(drawdownPct: number): number {
+  return Math.max(0, Math.min(100, 100 + drawdownPct));
 }
 
 function kstPart(d: Date, opts: Intl.DateTimeFormatOptions): (type: string) => string {
@@ -77,4 +77,24 @@ export const CHART_PERIODS = [
 export function sliceChart(chart: BtcStatusFacts['chart'], days: number): BtcStatusFacts['chart'] {
   const from = Math.max(0, chart.closes.length - days);
   return { dates: chart.dates.slice(from), closes: chart.closes.slice(from), sma50: chart.sma50.slice(from) };
+}
+
+/**
+ * 차트 오른쪽 끝 라벨의 세로 위치(위 0 ~ 아래 1). chartPaths 와 같은 눈금을 쓴다.
+ * 가격과 평균 라벨이 minGap 보다 가까우면 겹치지 않게 위아래로 벌린다.
+ */
+export function chartEndYs(closes: number[], sma: (number | null)[], minGap = 0.22): { price: number; sma: number | null } {
+  const vals = [...closes, ...sma.filter((v): v is number => v !== null)];
+  if (!closes.length) return { price: 0.5, sma: null };
+  const hi = Math.max(...vals), lo = Math.min(...vals), span = hi - lo || 1;
+  const y = (v: number) => (hi - v) / span;
+  const lastSma = sma[sma.length - 1];
+  let p = y(closes[closes.length - 1]);
+  let m = lastSma == null ? null : y(lastSma);
+  if (m !== null && Math.abs(p - m) < minGap) {
+    // 두 라벨의 가운데를 기준으로 minGap 만큼 벌리되, 차트 위아래 밖으로 나가지 않게 한다
+    const top = Math.max(0, Math.min(1 - minGap, (p + m) / 2 - minGap / 2));
+    if (p <= m) { p = top; m = top + minGap; } else { m = top; p = top + minGap; }
+  }
+  return { price: p, sma: m };
 }

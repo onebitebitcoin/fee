@@ -33,6 +33,7 @@ def row_from_dict(d: dict) -> SimpleNamespace:
         fee_krw=d.get('fee_krw'),
         min_withdrawal=d.get('min'),
         max_withdrawal=d.get('max'),
+        fee_pct=d.get('fee_pct'),
     )
 
 
@@ -141,16 +142,18 @@ def withdraw_leg(
         else:
             return Blocked(reason='출금 1회 최대 한도 초과')
 
-    # 수수료 계산
+    # 수수료 계산: 고정 수수료(회당) + 비례 수수료(출금 금액 × fee_pct%, 크라켄 라이트닝 0.1% 등)
     single_fee = row.fee
-    total_fee_coin = single_fee * num_txs
+    fee_pct = getattr(row, 'fee_pct', None) or 0.0
+    pct_fee_coin = amount_coin * fee_pct / 100
+    total_fee_coin = single_fee * num_txs + pct_fee_coin
 
     # KRW 환산
     if row.fee_krw is not None:
         single_fee_krw = int(round(row.fee_krw))
     else:
         single_fee_krw = round(single_fee * price_krw)
-    total_fee_krw = single_fee_krw * num_txs
+    total_fee_krw = single_fee_krw * num_txs + round(pct_fee_coin * price_krw)
 
     amount_out = amount_coin - total_fee_coin
 
@@ -161,6 +164,9 @@ def withdraw_leg(
     elif num_txs > 1:
         wd_label = f'{coin} 출금 수수료 ({num_txs}회 × {single_fee} {coin})'
         wd_amount_text = f'{round(total_fee_coin, 8)} {coin} ({num_txs}회)'
+    elif fee_pct:
+        wd_label = f'{coin} 출금 수수료 ({single_fee} {coin} + {fee_pct}%)'
+        wd_amount_text = f'{round(total_fee_coin, 8)} {coin}'
     else:
         wd_label = f'{coin} 출금 수수료'
         wd_amount_text = f'{single_fee} {coin}'

@@ -68,7 +68,7 @@ SCRAPED_WITHDRAWAL_LABELS = {
         "usdt": [{"label": "TRC20", "cache_key": "coinone_usdt_tron", "source_url": "https://coinone.co.kr/support/fee-guide"}],
     },
     "kraken": {
-        "btc": [{"label": "Bitcoin (On-chain)", "cache_key": "kraken_btc", "source_url": "https://www.bitdegree.org/crypto/tutorials/kraken-fees"}],
+        "btc": [{"label": "Bitcoin (On-chain)", "cache_key": "kraken_btc", "source_url": "https://support.kraken.com/articles/360000767986-cryptocurrency-withdrawal-fees-and-minimums"}],
     },
 }
 
@@ -689,7 +689,7 @@ def fetch_coinbase_withdrawal(coin: str) -> list:
             "fee": _COINBASE_BTC_WITHDRAWAL_FEE_BTC,
             "min": float(min_amount) if min_amount not in (None, "") else None,
             "enabled": not bool(network_entry.get("is_disabled")),
-            "note": "정적 등록값 (공개 API 미제공)",
+            "note": "정적 참고값 0.0001 BTC (공개 API 미제공). 공식 문서상 실제 수수료는 송금 시점의 네트워크 수수료 추정치로 변동",
         }]
 
     if coin == "USDT":
@@ -726,6 +726,41 @@ def _extract_kraken_table_fee(text: str, patterns: list[tuple[str, str]]) -> lis
     return results
 
 
+_KRAKEN_BTC_ONCHAIN_RE = (
+    r'"name_display":"BTC - Bitcoin","fee":"(?P<fee>[0-9.]+)","min_amount":"(?P<min>[0-9.]*)"'
+)
+_KRAKEN_BTC_LIGHTNING_RE = (
+    r'"label":"Bitcoin \(Lightning\)"[^{}]*?"withdrawal_network_info":\{"network":"Lightning"[^{}]*?\}'
+    r'[^{}]*?"fee":"(?P<fee>[0-9.]+)"(?:,"fee_percentage":"(?P<pct>[0-9.]+)")?,"min_amount":"(?P<min>[0-9.]*)"(?:,"max_amount":"(?P<max>[0-9.]+)")?'
+)
+
+
+def _parse_kraken_btc_withdrawal(text: str) -> list:
+    """Kraken 공식 출금 수수료 문서(JSON 내장)에서 BTC 온체인·라이트닝 출금 행을 만든다.
+
+    온체인은 고정 수수료다. 라이트닝은 고정 수수료 0 BTC 에 금액 비례 수수료(fee_percentage, %)가
+    붙는다. 비례분은 fee_pct 로 저장되어 경로 계산(withdraw_leg)이 고정 수수료에 더한다.
+    """
+    results = _extract_kraken_table_fee(text, [("Bitcoin (On-chain)", _KRAKEN_BTC_ONCHAIN_RE)])
+    if not results:
+        raise ValueError("Kraken BTC 출금 수수료 스크래핑 실패")
+    ln = re.search(_KRAKEN_BTC_LIGHTNING_RE, text, re.DOTALL)
+    if ln:
+        pct = ln.group("pct")
+        minimum = ln.group("min")
+        pct_note = f" + 금액의 {pct}%" if pct else ""
+        results.append({
+            "label": "Lightning Network",
+            "fee": float(ln.group("fee")),
+            "min": float(minimum) if minimum else None,
+            "max": float(ln.group("max")) if ln.group("max") else None,
+            "fee_pct": float(pct) if pct else None,  # 경로 계산(withdraw_leg)이 고정 수수료에 더한다
+            "enabled": True,
+            "note": f"공식 지원 문서{pct_note}",
+        })
+    return results
+
+
 def fetch_kraken_withdrawal(coin: str) -> list:
     """Kraken 출금 수수료.
     Kraken 공식 사이트는 JS 렌더링 → Playwright 캐시 우선 사용.
@@ -733,14 +768,10 @@ def fetch_kraken_withdrawal(coin: str) -> list:
     """
     coin_up = coin.upper()
     if coin_up == "BTC":
-        cache_key = "kraken_btc"
-        fee, scraped_at = _get_cached_fee_with_meta(cache_key)
-        if fee is None:
-            raise ValueError("Kraken BTC 출금 수수료 캐시 없음 (Playwright 재스크래핑 필요)")
-        return [{"label": "Bitcoin (On-chain)", "fee": fee, "min": fee,
-                 "enabled": True, "note": "Playwright 스크래핑",
-                 "scraped_at": scraped_at,
-                 "source_url": "https://www.bitdegree.org/crypto/tutorials/kraken-fees"}]
+        resp = _get(WITHDRAWAL_API_SOURCE_URLS["kraken"])
+        if resp.status_code != 200:
+            raise ValueError(f"Kraken BTC 출금 수수료 조회 실패: {resp.status_code}")
+        return _parse_kraken_btc_withdrawal(resp.text)
     if coin_up == "USDT":
         resp = _get(WITHDRAWAL_API_SOURCE_URLS["kraken"])
         if resp.status_code != 200:
@@ -765,6 +796,7 @@ def fetch_kraken_withdrawal(coin: str) -> list:
 SPECIAL_WITHDRAWAL_FETCHERS = {
     ("coinbase", "btc"): fetch_coinbase_withdrawal,
     ("coinbase", "usdt"): fetch_coinbase_withdrawal,
+    ("kraken", "btc"): fetch_kraken_withdrawal,
     ("kraken", "usdt"): fetch_kraken_withdrawal,
 }
 
@@ -909,32 +941,6 @@ async def _pw_scrape_coinone(browser) -> tuple:
         await page.close()
 
 
-async def _pw_scrape_kraken(browser) -> tuple:
-    """Kraken BTC 출금 수수료: 공식 사이트 Cloudflare 차단 → bitdegree 아티클에서 스크래핑"""
-    import re
-    page = await browser.new_page()
-    try:
-        await page.goto(
-            "https://www.bitdegree.org/crypto/tutorials/kraken-fees",
-            wait_until="domcontentloaded", timeout=20000,
-        )
-        await page.wait_for_timeout(4000)
-        text = await page.inner_text("body")
-        # "the withdrawal fee is 0.0002 BTC" 형식
-        m = re.search(r'withdrawal fee is (0\.0+\d+)\s*BTC', text)
-        if m:
-            return ("kraken_btc", float(m.group(1)))
-        # 폴백: BTC 맥락에서 수수료 숫자 탐색
-        m = re.search(r'Bitcoin.{0,120}?(0\.000\d+)', text, re.DOTALL)
-        if m:
-            return ("kraken_btc", float(m.group(1)))
-        return ("kraken_btc", None)
-    except Exception:
-        return ("kraken_btc", None)
-    finally:
-        await page.close()
-
-
 async def _pw_scrape_upbit_limits(browser) -> dict:
     """업비트 입출금 이용 안내 페이지에서 디지털 자산 일일 출금 한도를 스크래핑.
 
@@ -1061,7 +1067,6 @@ async def _scrape_all_async() -> dict:
             _pw_scrape_upbit(browser),
             _pw_scrape_korbit(browser),
             _pw_scrape_coinone(browser),
-            _pw_scrape_kraken(browser),
             return_exceptions=True,
         )
         await browser.close()

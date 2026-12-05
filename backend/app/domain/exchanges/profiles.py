@@ -166,14 +166,16 @@ EXCHANGE_PROFILES: dict[str, ExchangeProfile] = {
         min_order_krw=1000,
         withdrawal_limits=WithdrawalLimits(
             exchange='korbit',
-            btc_per_tx_max=5.0,
+            # 1회 최대 BTC 는 디지털엑스 공개 API(api.korbit.co.kr/v2/currencies)의 1회 요청 최대 출금량(2026-12-06 조회).
+            # 예전 값 5 BTC 는 근거가 없었다.
+            btc_per_tx_max=84.0,
             btc_daily_basic=0.5,
             btc_daily_verified=10.0,
             krw_daily_basic=5_000_000,
             krw_daily_verified=100_000_000,
             krw_per_tx_limit=None,
             personal_wallet_req='디지털엑스 앱 → 출금 → 지갑 추가 (KYC 완료 필요)',
-            source_note='디지털엑스(구 코빗): 1회 KRW 제한 없음으로 추정 (확인 권장)',
+            source_note='디지털엑스(구 코빗): 1회 최대 BTC 는 공개 API 의 1회 요청 최대 출금량 기준. 개인 지갑 1회 원화 한도와 일일 한도는 확인 권장',
         ),
         slippage=SlippageProfile(
             exchange='korbit',
@@ -278,9 +280,9 @@ EXCHANGE_PROFILES: dict[str, ExchangeProfile] = {
         carf_jurisdiction=JurisdictionCarf(
             country='세이셸',
             flag='🇸🇨',
-            carf_first_exchange_year=2028,
-            carf_status='confirmed_2028',
-            note='Aux Cayes FinTech Co. Ltd 등록지. 세이셸은 2028 그룹.',
+            carf_first_exchange_year=None,
+            carf_status='unconfirmed',
+            note='Aux Cayes FinTech Co. Ltd 등록지. 세이셸의 CARF 첫 교환 연도는 확인되지 않음(확인 필요).',
         ),
     ),
 
@@ -326,9 +328,9 @@ EXCHANGE_PROFILES: dict[str, ExchangeProfile] = {
         carf_jurisdiction=JurisdictionCarf(
             country='세이셸',
             flag='🇸🇨',
-            carf_first_exchange_year=2028,
-            carf_status='confirmed_2028',
-            note='Bitget Limited 등록지. 세이셸은 2028 그룹.',
+            carf_first_exchange_year=None,
+            carf_status='unconfirmed',
+            note='Bitget Limited 등록지. 세이셸의 CARF 첫 교환 연도는 확인되지 않음(확인 필요).',
         ),
     ),
 
@@ -340,11 +342,11 @@ EXCHANGE_PROFILES: dict[str, ExchangeProfile] = {
         slippage=None,
         risk=None,
         carf_jurisdiction=JurisdictionCarf(
-            country='아랍에미리트 / BVI',
+            country='UAE (두바이, VARA)',
             flag='🇦🇪',
-            carf_first_exchange_year=2028,
-            carf_status='confirmed_2028',
-            note='Bybit Fintech Ltd(BVI 등록) + Dubai 운영. UAE·BVI 모두 2028 그룹.',
+            carf_first_exchange_year=None,
+            carf_status='unconfirmed',
+            note='두바이 VARA 라이선스 법인(Bybit Fintech FZE). 바이빗의 CARF 첫 교환 연도는 확인되지 않음(확인 필요).',
         ),
     ),
 

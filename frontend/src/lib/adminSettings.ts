@@ -85,10 +85,10 @@ const DEFAULT_KOREAN_NODES: KoreanExchangeNode[] = [
 ];
 
 const DEFAULT_GLOBAL_NODES: GlobalExchangeNode[] = [
-  { id: 'binance', name: 'Binance', country: '케이맨제도', carfYear: 2027, takerFeePct: 0.10, fatca: false, notes: '세계 1위' },
-  { id: 'okx',     name: 'OKX',     country: '세이셸',     carfYear: 2027, takerFeePct: 0.10, fatca: false, notes: '' },
-  { id: 'bybit',   name: 'Bybit',   country: '두바이',     carfYear: 2027, takerFeePct: 0.10, fatca: false, notes: '' },
-  { id: 'bitget',  name: 'Bitget',  country: '세이셸',     carfYear: 2027, takerFeePct: 0.10, fatca: false, notes: '' },
+  { id: 'binance', name: 'Binance', country: 'UAE (ADGM)', carfYear: 2028, takerFeePct: 0.10, fatca: false, notes: '세계 1위' },
+  { id: 'okx',     name: 'OKX',     country: '세이셸',     carfYear: null, takerFeePct: 0.10, fatca: false, notes: '' },
+  { id: 'bybit',   name: 'Bybit',   country: 'UAE (두바이, VARA)', carfYear: null, takerFeePct: 0.10, fatca: false, notes: '' },
+  { id: 'bitget',  name: 'Bitget',  country: '세이셸',     carfYear: null, takerFeePct: 0.10, fatca: false, notes: '' },
   { id: 'kraken',  name: 'Kraken',  country: '미국',       carfYear: 2026, takerFeePct: 0.16, fatca: true,  notes: 'FATCA 대상' },
   { id: 'coinbase', name: 'Coinbase', country: '미국',     carfYear: 2026, takerFeePct: 0.12, fatca: true,  notes: 'FATCA 대상' },
 ];

@@ -11,6 +11,7 @@ from backend.app.db.models import CrawlError, CrawlRun, DepositStatusSnapshot, E
 from backend.app.domain.market_core import ALL_EXCHANGES, fetch_usd_krw_rate, get_ticker, get_withdrawal_fees
 from backend.app.domain.market_paths import get_network_status
 from backend.app.services.lightning_scraper import get_all_lightning_swap_fees
+from backend.app.services.service_overrides import apply_overrides, load_overrides
 from backend.app.services.notice_scraper import get_all_notices, fetch_notices_for_exchange
 from backend.app.services.volume_service import fetch_exchange_volumes
 from backend.app.services.withdrawal_alert import notify_withdrawal_changes
@@ -184,6 +185,7 @@ class CrawlService:
                         fee_krw=network.get('fee_krw'),
                         min_withdrawal=network.get('min'),
                         max_withdrawal=network.get('max'),
+                        fee_pct=network.get('fee_pct'),
                         enabled=enabled,
                         note=network.get('note'),
                         suspension_reason=network.get('suspension_reason'),
@@ -222,8 +224,9 @@ class CrawlService:
     def _save_lightning_fees(self, crawl_run: CrawlRun, lightning_fees: list[dict]) -> int:
         """lightning_fees를 DB에 저장하고 건수를 반환한다. 오류가 나도 전체 크롤링 성공에 영향 없음."""
         lightning_count = 0
+        lightning_fees = apply_overrides(lightning_fees, load_overrides(self.db))
         for fee_data in lightning_fees:
-            if fee_data.get('error'):
+            if fee_data.get('error') and not fee_data.get('disabled_by_override'):
                 logger.warning('Lightning swap fee partial: %s - %s', fee_data.get('service_name'), fee_data['error'])
                 self._add_error(crawl_run.id, None, None, 'lightning_swap', f"{fee_data.get('service_name', 'unknown')}: {fee_data['error']}")
                 # lightning_swap 오류는 error_count에 포함하지 않음 (부가 정보)

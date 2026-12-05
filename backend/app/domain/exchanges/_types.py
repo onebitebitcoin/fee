@@ -27,6 +27,9 @@ class WithdrawalLimits:
     btc_daily_verified: float | None
     krw_daily_basic: int | None
     krw_daily_verified: int | None
+    #: 개인 지갑으로 바로 출금할 때의 1회 한도(원화 환산). 국내 거래소는 대개 100만원이다.
+    #: 해외 거래소(가상자산사업자)로 보낼 때의 1회 한도는 기준이 달라 훨씬 크다
+    #: (2025-09 보도: 빗썸 26억·업비트 50억·코인원 70억). 이 값을 해외 거래소 한도로 착각해 고치지 않는다.
     krw_per_tx_limit: int | None
     personal_wallet_req: str
     source_note: str

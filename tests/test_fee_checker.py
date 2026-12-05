@@ -405,7 +405,7 @@ class TestGetScrapedWithdrawal:
             "fee": fee_checker._COINBASE_BTC_WITHDRAWAL_FEE_BTC,
             "min": 0.0001,
             "enabled": True,
-            "note": "정적 등록값 (공개 API 미제공)",
+            "note": "정적 참고값 0.0001 BTC (공개 API 미제공). 공식 문서상 실제 수수료는 송금 시점의 네트워크 수수료 추정치로 변동",
         }]
         assert result[0]["fee"] == 0.0001  # 10,000 sats
 
@@ -461,6 +461,61 @@ class TestGetScrapedWithdrawal:
             {"label": "ERC20", "fee": 2.3, "min": 10.0, "enabled": True, "note": "공식 지원 문서 스크래핑"},
             {"label": "TRC20", "fee": 1.0, "min": 5.0, "enabled": True, "note": "공식 지원 문서 스크래핑"},
         ]
+
+    def test_kraken_btc_reads_official_onchain_and_lightning_rows(self, monkeypatch):
+        # 2026-12-06 공식 문서 값: 온체인 0.000015 BTC(최소 0.000218), 라이트닝 고정 0 + 0.1%(최소 0.00001, 최대 0.25)
+        html = (
+            '{"label":"Bitcoin (Lightning)","type_name":"Bitcoin","asset":"BTC","asset_name":"Bitcoin",'
+            '"withdrawal_network_info":{"network":"Lightning","chain_id":null,"contract_address":null},'
+            '"fee":"0","fee_percentage":"0.1","min_amount":"0.00001","max_amount":"0.25"},'
+            '{"name_display":"BTC - Bitcoin","fee":"0.00001500","min_amount":"0.00021800"}'
+        )
+
+        class DummyResponse:
+            status_code = 200
+            text = html
+
+        monkeypatch.setattr(fee_checker, "_get", lambda url, **kwargs: DummyResponse())
+        result = get_scraped_withdrawal("kraken", "BTC")
+        assert result[0] == {
+            "label": "Bitcoin (On-chain)", "fee": 0.000015, "min": 0.000218,
+            "enabled": True, "note": "공식 지원 문서 스크래핑",
+        }
+        assert result[1]["label"] == "Lightning Network"
+        assert result[1]["fee"] == 0.0
+        assert result[1]["min"] == 0.00001
+        assert result[1]["max"] == 0.25
+        assert "0.1%" in result[1]["note"]
+        assert result[1]["fee_pct"] == 0.1  # 경로 계산이 고정 수수료에 더하는 비례분
+
+    def test_kraken_btc_without_lightning_row_returns_onchain_only(self, monkeypatch):
+        html = '{"name_display":"BTC - Bitcoin","fee":"0.00001500","min_amount":"0.00021800"}'
+
+        class DummyResponse:
+            status_code = 200
+            text = html
+
+        monkeypatch.setattr(fee_checker, "_get", lambda url, **kwargs: DummyResponse())
+        result = get_scraped_withdrawal("kraken", "BTC")
+        assert [r["label"] for r in result] == ["Bitcoin (On-chain)"]
+
+    def test_kraken_btc_raises_when_page_has_no_btc_row(self, monkeypatch):
+        class DummyResponse:
+            status_code = 200
+            text = "{}"
+
+        monkeypatch.setattr(fee_checker, "_get", lambda url, **kwargs: DummyResponse())
+        with pytest.raises(ValueError):
+            get_scraped_withdrawal("kraken", "BTC")
+
+    def test_coinbase_static_btc_fee_note_says_actual_fee_varies(self, monkeypatch):
+        monkeypatch.setattr(
+            fee_checker, "_fetch_coinbase_currency_metadata",
+            lambda coin: {"supported_networks": [{"name": "bitcoin"}], "min_withdrawal_amount": "0.0001"},
+        )
+        row = fee_checker.fetch_coinbase_withdrawal("BTC")[0]
+        assert row["fee"] == 0.0001
+        assert "변동" in row["note"]
 
 
 # ─────────────────────────────────────────────────────────────

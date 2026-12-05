@@ -32,7 +32,7 @@ const EXCHANGE_DOMAINS: Record<string, string> = {
   kraken: 'kraken.com',
   bitget: 'bitget.com',
   bybit: 'bybit.com',
-  gate: 'gate.io',
+  gate: 'gate.com',
   // lightning swap services
   boltz: 'boltz.exchange',
   coinos: 'coinos.io',
@@ -79,16 +79,16 @@ const LIGHTNING_SERVICE_INFO: Record<string, LightningServiceInfo> = {
     tags: ['비수탁형', 'KYC 불필요', '한국'],
   },
   walletofsatoshi: {
-    description: '간편한 UX의 호주산 Lightning 지갑. 초보자도 쉽게 Lightning을 사용할 수 있으며, On-chain 출금(스왑)을 지원합니다.',
-    tags: ['초보자 친화', '관리형 지갑'],
+    description: '관리형·자기보관을 지역에 따라 제공하는 Lightning 지갑(관리형 온체인 출금은 고정 처리 수수료 별도). On-chain 출금(스왑)을 지원하며 최소 전송액은 0.00003 BTC(3,000 sats)입니다.',
+    tags: ['관리형·자기보관', '지역별 제공'],
   },
   strike: {
     description: '글로벌 결제 인프라 기반 Lightning 서비스. 미국 라이센스 보유, 일부 국가에서 본인 인증이 필요할 수 있습니다.',
     tags: ['규제 준수', '미국 라이센스'],
   },
   oksusu: {
-    description: '한국 사용자를 위한 Lightning Network 스왑 서비스. 한국어 지원 및 원화 기준 수수료 안내를 제공합니다.',
-    tags: ['한국어 지원', 'KYC 불필요'],
+    description: '출시 전 비공개 베타 Lightning 지갑(Corn Wallet), 온체인 출금 0.49%.',
+    tags: ['비공개 베타', '출시 전'],
   },
 };
 

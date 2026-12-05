@@ -37,7 +37,7 @@ def _build_carf_section_from_db(db: Session) -> str:
     if global_:
         lines.append("### 글로벌 거래소")
         for r in global_:
-            group_label = r.carf_group if r.carf_group != 'not_member' else 'CARF 미가입'
+            group_label = {'not_member': 'CARF 미가입', 'unconfirmed': 'CARF 일정 미확인'}.get(r.carf_group, r.carf_group)
             parts = [f"{r.name}: 첫교환 {group_label}"]
             if r.registered_country:
                 parts.append(r.registered_country)

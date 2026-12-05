@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BtcStatusResponse } from '../../types';
-import { bottomRange, chartPaths, drawdownPos, sliceChart, fmtKstDateTime, fmtShortDate, summaryOf, trendTone, usd, zoneTone } from './btcStatus';
+import { bottomRange, chartEndYs, chartPaths, priceLevelPos, sliceChart, fmtKstDateTime, fmtShortDate, summaryOf, trendTone, usd, zoneTone } from './btcStatus';
 
 const base = {
   texts: { headline: '약세장 · 가격 수준 매우 쌈 · 추세 하락', phase_label: '약세장', phase: '', valuation: '', trend: '', analogs: '' },
@@ -29,10 +29,19 @@ describe('btcStatus', () => {
     expect(sliceChart(chart, 10).closes).toEqual([1, 2, 3, 4]);
   });
 
-  it('하락률을 0~100 막대 위치로 바꾼다', () => {
-    expect(drawdownPos(-66.4)).toBeCloseTo(66.4);
-    expect(drawdownPos(3)).toBe(0);
-    expect(drawdownPos(-120)).toBe(100);
+  it('차트 끝 라벨 위치: 멀면 그대로, 가까우면 겹치지 않게 벌린다', () => {
+    expect(chartEndYs([100, 0], [null, 100])).toEqual({ price: 1, sma: 0 });
+    const near = chartEndYs([100, 0, 50], [null, null, 52]);
+    expect(near.sma! < near.price).toBe(true);
+    expect(near.price - near.sma!).toBeCloseTo(0.22);
+    expect(chartEndYs([1, 2], [null, null]).sma).toBeNull();
+  });
+
+  it('하락률을 최고 종가 기준 가격 수준 위치로 바꾼다', () => {
+    // 오른쪽 끝이 최고 종가: -66% 면 왼쪽부터 34% 까지 채운다
+    expect(priceLevelPos(-66.4)).toBeCloseTo(33.6);
+    expect(priceLevelPos(3)).toBe(100);
+    expect(priceLevelPos(-120)).toBe(0);
   });
 
   it('가격 수준과 추세에 색을 정한다', () => {

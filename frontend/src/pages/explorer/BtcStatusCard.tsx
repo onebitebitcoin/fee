@@ -1,11 +1,11 @@
 // 첫 화면 '지금 비트코인 상황' 한 줄 카드. 평소에는 핵심 한 줄만 보이고, 누르면 그림 지표가 펼쳐진다.
 // 한 줄은 서버 호스트 타이머가 claude -p 로 6시간마다 쓴다(없거나 하루 지나면 서버 템플릿 한 줄).
-// 펼친 영역은 글 대신 그림으로 읽게 한다: 하락률 막대, 가격 수준 5칸, 최근 6개월 가격과 50일 평균 차트, 과거 비교 숫자 두 개.
+// 펼친 영역은 글 대신 그림으로 읽게 한다: 최고 종가 대비 가격 수준 막대, 가격 수준 5칸, 가격과 50일 평균 차트.
 import { useEffect, useState } from 'react';
 import { ArrowsLeftRight, CaretDown, TrendDown, TrendUp } from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import type { BtcStatusFacts, BtcStatusResponse } from '../../types';
-import { bottomRange, CHART_PERIODS, chartPaths, drawdownPos, fmtShortDate, sliceChart, summaryOf, trendTone, usd, ZONE_LABELS, ZONE_RANGES, zoneTone } from './btcStatus';
+import { bottomRange, CHART_PERIODS, chartEndYs, chartPaths, priceLevelPos, fmtShortDate, sliceChart, summaryOf, trendTone, usd, ZONE_LABELS, ZONE_RANGES, zoneTone } from './btcStatus';
 
 const REFRESH_MS = 5 * 60 * 1000;
 const ZONE_BG = ['bg-acc-green', 'bg-acc-green', 'bg-label-tertiary', 'bg-acc-orange', 'bg-acc-red'];
@@ -60,7 +60,6 @@ export function BtcStatusCard() {
           <Drawdown phase={facts.phase} />
           <Valuation v={facts.valuation} />
           <TrendChart facts={facts} />
-          <Analogs facts={facts} />
         </div>
       )}
     </div>
@@ -79,30 +78,30 @@ function Label({ name, value, tone = 'text-label-primary', hint }: { name: strin
   );
 }
 
-/** 0%(최고 종가)~-100% 막대. 점은 지금, 음영은 과거 약세장이 바닥을 찍은 구간, 그 안의 눈금은 각 바닥. */
+/** 가격 수준 막대. 오른쪽 끝이 최고 종가이고, 왼쪽부터 지금 가격이 최고 종가의 몇 % 인지만큼 채운다.
+ *  점선 구간은 과거 약세장 바닥 범위이고, 그 아래에 연도와 하락률을 적는다. */
 function Drawdown({ phase }: { phase: BtcStatusFacts['phase'] }) {
   const band = bottomRange(phase.past_bottoms.map(b => b.drawdown_pct));
+  const level = priceLevelPos(phase.drawdown_pct);
+  const bottoms = [...phase.past_bottoms].sort((x, y) => x.drawdown_pct - y.drawdown_pct);
   return (
     <div>
       <Label name="최고 종가 대비" value={`${phase.drawdown_pct.toFixed(0)}%`} />
       <div className="relative h-2 rounded-full bg-fill-primary">
-        <span className="absolute inset-y-0 left-0 rounded-full bg-acc-red/30" style={{ width: `${drawdownPos(phase.drawdown_pct)}%` }} />
+        <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${level}%`, background: 'var(--label-quaternary)' }} />
         {band && (
-          <span className="absolute -inset-y-1 rounded bg-label-tertiary/20 border border-dashed border-label-tertiary/60"
-            style={{ left: `${drawdownPos(band.hi)}%`, width: `${drawdownPos(band.lo) - drawdownPos(band.hi)}%` }} />
+          <span className="absolute -inset-y-1 rounded border border-dashed border-label-secondary"
+            style={{ left: `${priceLevelPos(band.lo)}%`, width: `${priceLevelPos(band.hi) - priceLevelPos(band.lo)}%` }} />
         )}
-        {phase.past_bottoms.map(b => (
-          <span key={b.date} className="absolute top-1/2 h-2 w-px -translate-y-1/2 bg-label-tertiary" style={{ left: `${drawdownPos(b.drawdown_pct)}%` }} />
-        ))}
         <span className="absolute top-1/2 w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-acc-red ring-2 ring-sys-card"
-          style={{ left: `${drawdownPos(phase.drawdown_pct)}%` }} />
+          style={{ left: `${level}%` }} />
       </div>
-      <div className="flex justify-between text-[9px] text-label-quaternary mt-1 num">
-        <span>0% (최고 종가)</span><span>-100%</span>
+      <div className="flex justify-between mt-1 text-[9px] text-label-quaternary num">
+        <span>0</span><span>최고 종가</span>
       </div>
       {band && (
-        <p className="text-[9px] text-label-tertiary mt-0.5 num">
-          점선 구간 = 과거 약세장 바닥 {band.hi.toFixed(0)}~{band.lo.toFixed(0)}% ({phase.past_bottoms.map(b => `${b.date.slice(0, 4)} ${b.drawdown_pct.toFixed(0)}%`).join(' · ')})
+        <p className="text-[9px] text-label-tertiary num whitespace-nowrap" style={{ paddingLeft: `${priceLevelPos(band.lo)}%` }}>
+          바닥 {bottoms.map(b => `'${b.date.slice(2, 4)} ${b.drawdown_pct.toFixed(0)}%`).join(' · ')}
         </p>
       )}
     </div>
@@ -134,12 +133,16 @@ function Valuation({ v }: { v: BtcStatusFacts['valuation'] }) {
   );
 }
 
+/** 라벨이 차트 위아래 밖(아래 설명 줄)으로 넘치지 않게 12~88% 안에 둔다. */
+const labelTop = (y: number) => Math.min(88, Math.max(12, y * 100));
+
 /** 가격(실선)과 50일 평균(점선). 가격이 점선 위로 올라서면 상승 추세로 바뀐다. 기간은 6개월·1년·4년. */
 function TrendChart({ facts }: { facts: BtcStatusFacts }) {
   const [days, setDays] = useState<number>(CHART_PERIODS[0].days);
   const W = 300, H = 64;
   const view = sliceChart(facts.chart, days);
   const { price, sma } = chartPaths(view.closes, view.sma50, W, H);
+  const ends = chartEndYs(view.closes, view.sma50);
   const color = facts.trend.state > 0 ? 'rgb(var(--acc-green))' : facts.trend.state < 0 ? 'rgb(var(--acc-red))' : 'rgb(var(--acc-orange))';
   const pct = facts.trend.vs_sma50_pct;
   return (
@@ -153,46 +156,24 @@ function TrendChart({ facts }: { facts: BtcStatusFacts }) {
           </button>
         ))}
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-16" preserveAspectRatio="none" role="img" aria-label="가격과 50일 평균">
-        <path d={sma} fill="none" stroke="var(--label-tertiary)" strokeWidth="1.5" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
-        <path d={price} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      </svg>
+      <div className="flex gap-1.5">
+        <svg viewBox={`0 0 ${W} ${H}`} className="flex-1 min-w-0 h-16" preserveAspectRatio="none" role="img" aria-label="가격과 50일 평균">
+          <path d={sma} fill="none" stroke="var(--label-tertiary)" strokeWidth="1.5" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+          <path d={price} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {/* 선 끝 값: 지금 가격과 추세선(50일 평균)을 나란히 비교하게 한다 */}
+        <div className="relative w-14 h-16 flex-shrink-0 text-[10px] num font-semibold">
+          <span className="absolute left-0 -translate-y-1/2 whitespace-nowrap" style={{ top: `${labelTop(ends.price)}%`, color }}>{usd(facts.price)}</span>
+          {ends.sma !== null && (
+            <span className="absolute left-0 -translate-y-1/2 whitespace-nowrap text-label-tertiary" style={{ top: `${labelTop(ends.sma)}%` }}>
+              {usd(facts.trend.sma50)}
+            </span>
+          )}
+        </div>
+      </div>
       <div className="flex justify-between text-[9px] text-label-quaternary num">
-        <span>{view.dates[0] ? fmtShortDate(view.dates[0]) : ''} 실선 가격 {usd(facts.price)}</span><span>점선 50일 평균 {usd(facts.trend.sma50)}</span>
+        <span>{view.dates[0] ? fmtShortDate(view.dates[0]) : ''}부터</span><span>실선 가격 · 점선 추세선(50일 평균)</span>
       </div>
-    </div>
-  );
-}
-
-/** 지금과 같은 가격 수준·추세였던 과거 날에 샀다면 1년 동안 어땠는지. */
-function Analogs({ facts }: { facts: BtcStatusFacts }) {
-  const a = facts.analogs;
-  const state = `${facts.valuation.zone} · ${facts.trend.label} 추세`;
-  if (!a.days || a.up_pct === undefined || a.worst_dip_pct === undefined || a.median_return_pct === undefined) {
-    return <Label name={`과거에 '${state}'였던 때`} value="사례 없음" tone="text-label-tertiary" />;
-  }
-  return (
-    <div>
-      <p className="text-[10px] text-label-tertiary">과거에 지금처럼 <span className="font-semibold text-label-secondary">{state}</span>일 때 샀다면</p>
-      <p className="text-[9px] text-label-quaternary num">2012년 이후 {a.episodes}번의 시기 · 1년 동안의 결과</p>
-      <div className="grid grid-cols-3 gap-2 mt-1.5">
-        <Stat value={`${a.up_pct}%`} caption="1년 뒤 이익이었던 경우" tone="text-acc-green" />
-        <Stat value={`${a.median_return_pct > 0 ? '+' : ''}${a.median_return_pct}%`} caption="1년 뒤 수익률 (중간값)" tone="text-acc-green" />
-        <Stat value={`${a.worst_dip_pct}%`} caption="산 뒤 1년 안에 더 떨어진 최대 폭" tone="text-acc-red" />
-      </div>
-      <p className="text-[9px] text-label-tertiary mt-1.5 leading-relaxed num">
-        {a.worst_dip_pct}%: 과거 최악의 경우, 산 가격에서 {Math.abs(a.worst_dip_pct)}%까지 더 내려간 뒤에 올랐다는 뜻입니다.
-        지금 가격 {usd(facts.price)}에 대입하면 {usd(facts.price * (1 + a.worst_dip_pct / 100))}까지입니다.
-      </p>
-    </div>
-  );
-}
-
-function Stat({ value, caption, tone }: { value: string; caption: string; tone: string }) {
-  return (
-    <div>
-      <p className={`text-[20px] font-bold leading-none num ${tone}`}>{value}</p>
-      <p className="text-[9px] text-label-tertiary mt-1">{caption}</p>
     </div>
   );
 }
