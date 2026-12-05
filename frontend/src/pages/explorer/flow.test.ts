@@ -131,3 +131,12 @@ describe('sellPhasesAfter — 팔 때 선택을 바꾸면 비울 단계', () => 
     expect(sellPhasesAfter('destination')).toEqual([]);
   });
 });
+
+describe('금액 입력 단계', () => {
+  it('첫 화면과 추천 목록 사이에 온다(살 때·팔 때 모두)', () => {
+    for (const mode of ['buy', 'sell'] as const) {
+      expect(phaseIdx('amount', mode)).toBe(phaseIdx('input', mode) + 1);
+      expect(phaseIdx('recommendation', mode)).toBe(phaseIdx('amount', mode) + 1);
+    }
+  });
+});

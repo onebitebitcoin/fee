@@ -40,13 +40,15 @@ export function BtcStatusCard() {
 
   return (
     <div className="ios-card rounded-2xl px-4 py-3">
+      <p className="text-[12px] font-bold text-label-primary mb-2">현재 비트코인은 싼 편? 비싼 편?</p>
       <button
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
-        className="w-full flex items-center gap-2 h-9 px-3 rounded-xl bg-fill-tertiary text-left"
+        className="w-full flex items-center gap-2 min-h-9 py-2 px-3 rounded-xl bg-fill-tertiary text-left"
       >
         <TrendIcon className={`w-4 h-4 flex-shrink-0 ${trendTone(facts.trend.state)}`} weight="bold" />
-        <span className="text-[13px] font-semibold text-label-primary truncate flex-1">{summaryOf(data).headline}</span>
+        {/* 잘라서 보이면 의미가 없으므로 길면 줄을 바꿔 전부 보여 준다 */}
+        <span className="text-[13px] font-semibold text-label-primary flex-1 leading-snug">{summaryOf(data).headline}</span>
         <span className="flex items-center gap-0.5 text-[10px] font-medium text-acc-brand flex-shrink-0">
           {open ? '접기' : '자세히'}
           <CaretDown className={`w-2.5 h-2.5 transition-transform ${open ? 'rotate-180' : ''}`} weight="bold" />
@@ -127,7 +129,7 @@ function TrendChart({ facts }: { facts: BtcStatusFacts }) {
     <div>
       <Label name="추세 · 6개월" value={`${facts.trend.label} ${pct > 0 ? '+' : ''}${pct.toFixed(0)}%`} tone={trendTone(facts.trend.state)} />
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-16" preserveAspectRatio="none" role="img" aria-label="최근 6개월 가격과 50일 평균">
-        <path d={sma} fill="none" stroke="rgb(var(--label-tertiary))" strokeWidth="1.5" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+        <path d={sma} fill="none" stroke="var(--label-tertiary)" strokeWidth="1.5" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
         <path d={price} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
       <div className="flex justify-between text-[9px] text-label-quaternary num">

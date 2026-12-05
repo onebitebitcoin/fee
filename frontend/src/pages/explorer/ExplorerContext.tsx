@@ -49,6 +49,8 @@ import {
 
 function useExplorerValue() {
   const [phase, setPhase]         = useState<Phase>('input');
+  // 첫 화면 버튼이 고른 목적지. 금액 단계(amount)에서 검색을 누르면 이쪽으로 간다
+  const [searchDest, setSearchDest] = useState<'recommendation' | 'wizard'>('recommendation');
   // 탐색 방향. 'buy' = 원화로 비트코인을 사서 개인 지갑으로 받기,
   // 'sell' = 개인 지갑의 비트코인을 거래소에 팔아 원화로 받기.
   // 초기값은 마지막으로 고른 방향이다. 다른 화면에서 홈으로 돌아와도 테마가 유지된다.
@@ -515,6 +517,14 @@ function useExplorerValue() {
     }
   }
 
+  // 첫 화면 '추천 경로'·'내 경로 찾기' → 금액 입력 단계
+  function openAmount(dest: 'recommendation' | 'wizard') {
+    setSearchDest(dest);
+    setError(null);
+    history.pushState({ phase: 'amount' }, '');
+    setPhase('amount');
+  }
+
   // 브라우저/앱 뒤로가기 지원
   useEffect(() => {
     const onPopstate = () => {
@@ -533,6 +543,9 @@ function useExplorerValue() {
         setDir(-1);
         setPhase(prev);
       } else if (phase === 'recommendation') {
+        setDir(-1);
+        setPhase('amount');  // 금액을 바꿔 다시 찾을 수 있게 금액 화면으로 돌아간다
+      } else if (phase === 'amount') {
         setDir(-1);
         setPhase('input');
       } else if (phase === flowStart(mode)) {
@@ -553,7 +566,7 @@ function useExplorerValue() {
     const prev = flowPrev(phase, s, mode);
     if (prev) {
       history.back();
-    } else if (phase === 'recommendation') {
+    } else if (phase === 'recommendation' || phase === 'amount') {
       reset();
     } else if (phase === flowStart(mode)) {
       history.pushState({ phase: 'recommendation' }, '');
@@ -732,6 +745,7 @@ function useExplorerValue() {
     conditionalAltPath,
     // ── 핸들러 ──
     handleSearch,
+    searchDest, openAmount,
     handleBack,
     clearSellSelectionsAfter,
     handleSelectRecommendedPath,

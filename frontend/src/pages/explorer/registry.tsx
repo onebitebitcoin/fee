@@ -5,6 +5,7 @@
 import type { FC } from 'react';
 import type { Phase } from './flow';
 import { InputStep } from './steps/InputStep';
+import { AmountStep } from './steps/AmountStep';
 import { RecommendationStep } from './steps/RecommendationStep';
 import { DomesticStep } from './steps/DomesticStep';
 import { CoinStep } from './steps/CoinStep';
@@ -23,6 +24,7 @@ export interface StepEntry {
 
 export const STEP_REGISTRY: Record<Phase, StepEntry> = {
   input:              { Component: InputStep,            className: 'space-y-3 pt-1' },
+  amount:             { Component: AmountStep,           className: 'space-y-4 pt-2' },
   recommendation:     { Component: RecommendationStep,   className: 'space-y-4 pt-2' },
   domestic:           { Component: DomesticStep,         className: 'space-y-4 pt-2' },
   coin:               { Component: CoinStep,             className: 'space-y-4 pt-2' },

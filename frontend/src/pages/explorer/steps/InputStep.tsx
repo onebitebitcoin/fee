@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { CircleNotch, MagnifyingGlass, Warning, ArrowsCounterClockwise, CaretDown, ArrowSquareOut } from '@phosphor-icons/react';
+import { CircleNotch, MagnifyingGlass, ArrowsCounterClockwise, CaretDown, ArrowSquareOut } from '@phosphor-icons/react';
 import { SPRING_FAST, fmtKst } from '../constants';
 import { ExFavicon } from '../ui';
 import { fmtEx } from '../../../lib/exchangeNames';
@@ -25,15 +25,6 @@ const MODE_OPTIONS: { value: PathMode; label: string }[] = [
   { value: 'buy',  label: '살 때' },
   { value: 'sell', label: '팔 때' },
 ];
-
-const MODE_DESC: Record<PathMode, string> = {
-  buy:  '국내 거래소에서 원화로 비트코인을 사서 개인 지갑으로 받을 때 드는 수수료를 비교합니다.',
-  sell: '개인 지갑의 비트코인을 거래소로 보내 원화로 받을 때 드는 수수료를 비교합니다.',
-};
-
-// 개인 지갑에서 합칠 UTXO 개수의 상한. 이보다 많은 조각을 한 번에 쓰는 경우는 드물고,
-// 입력값이 커질수록 수수료 추정이 실제와 멀어져 비교 기준으로서 쓸모가 떨어진다.
-const MAX_WALLET_UTXO = 20;
 
 const EXCHANGES = [
   'upbit', 'bithumb', 'coinone', 'korbit', 'gopax',
@@ -104,20 +95,9 @@ export function InputStep() {
   const sortedDisabled = sortLatestDisabledFirst(disabledNetworks, sinceOfDisabled);
 
   const {
-    mode, setMode,
-    amount, setAmount, unit, setUnit, amountKrw,
-    amountBtcInput, setAmountBtcInput, btcUnit, setBtcUnit,
-    walletUtxoCount, setWalletUtxoCount, amountBtc, inputReady,
-    walletRegistered, setWalletRegistered,
-    allData, error, btcPrice, btcPriceLoading, usdtPremium,
-    handleSearch, isSearching,
+    mode, setMode, openAmount,
+    allData, btcPrice, btcPriceLoading, usdtPremium,
   } = useExplorer();
-
-  // 매도 입력의 원화 환산. 파는 곳이 국내 거래소이므로 국내 시세(업비트)를 기준으로 삼고,
-  // 국내 시세를 아직 못 받았으면 글로벌 시세로 대신하지 않고 null 로 남겨 표시를 보류한다.
-  const sellKrwEstimate = btcPrice?.upbitKrw != null && amountBtc > 0
-    ? Math.round(amountBtc * btcPrice.upbitKrw)
-    : null;
 
   // 비트코인 자체 프리미엄(USDT 환산) — 분해 보조값
   const kimp = btcPrice?.kimchiPremium;
@@ -248,249 +228,53 @@ export function InputStep() {
               {/* 비트코인 뉴스 키워드 (my-news 집계) */}
               <NewsKeywordsCard />
 
-              {/* Hero: 방향 선택 + 금액/수량 입력 */}
-              <div className="ios-card rounded-3xl p-6">
-                {/* 방향 전환 — 매수/매도 */}
-                <div className="seg-ctrl grid grid-cols-2 mb-5">
-                  {MODE_OPTIONS.map(({ value, label }) => (
+              {/* 가장 저렴한 경로 TOP 5 — 위에 방향(살 때/팔 때), 아래에 경로 찾기 버튼. 금액은 다음 화면(AmountStep)에서 받는다 */}
+              <PopularPathsCard
+                mode={mode}
+                top={
+                  <div className="seg-ctrl grid grid-cols-2 mb-3">
+                    {MODE_OPTIONS.map(({ value, label }) => (
+                      <motion.button
+                        key={value}
+                        onClick={() => setMode(value)}
+                        className={`relative py-2 text-sm font-bold rounded-[8px] transition-colors ${
+                          mode === value ? 'text-label-primary' : 'text-label-tertiary'
+                        }`}
+                      >
+                        {mode === value && (
+                          <motion.div
+                            layoutId="mode-seg-active"
+                            className="absolute inset-0 bg-sys-card rounded-[8px] shadow-card"
+                            transition={SPRING_FAST}
+                          />
+                        )}
+                        <span className="relative z-10">{label}</span>
+                      </motion.button>
+                    ))}
+                  </div>
+                }
+                bottom={
+                  <div className="flex gap-2 mt-3">
                     <motion.button
-                      key={value}
-                      onClick={() => setMode(value)}
-                      disabled={isSearching}
-                      className={`relative py-2 text-sm font-bold rounded-[8px] transition-colors disabled:opacity-40 ${
-                        mode === value ? 'text-label-primary' : 'text-label-tertiary'
-                      }`}
+                      onClick={() => openAmount('recommendation')}
+                      whileTap={{ scale: 0.975 }}
+                      transition={SPRING_FAST}
+                      className="flex-1 py-3 rounded-2xl font-bold text-sm bg-acc-brand text-white shadow-glow-brand flex items-center justify-center gap-2"
                     >
-                      {mode === value && (
-                        <motion.div
-                          layoutId="mode-seg-active"
-                          className="absolute inset-0 bg-sys-card rounded-[8px] shadow-card"
-                          transition={SPRING_FAST}
-                        />
-                      )}
-                      <span className="relative z-10">{label}</span>
-                    </motion.button>
-                  ))}
-                </div>
-                <p className="text-[11px] text-label-tertiary mb-5 leading-relaxed">
-                  {MODE_DESC[mode]}
-                </p>
-
-                <p className="text-xs font-semibold text-label-tertiary uppercase tracking-wider mb-5">
-                  {mode === 'sell' ? '판매 수량' : '구매 금액'}
-                </p>
-
-                {mode === 'sell' ? (
-                  <>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-acc-brand text-3xl font-semibold">₿</span>
-                      <input
-                        type="number"
-                        value={amountBtcInput}
-                        onChange={e => setAmountBtcInput(e.target.value)}
-                        disabled={isSearching}
-                        className="flex-1 min-w-0 bg-transparent text-5xl font-bold text-label-primary outline-none
-                          [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none
-                          tracking-tight disabled:opacity-40"
-                        placeholder={btcUnit === 'BTC' ? '0.05' : '5000000'}
-                        min="0"
-                        step={btcUnit === 'BTC' ? '0.001' : '1000'}
-                      />
-                      <div className="seg-ctrl inline-flex flex-shrink-0">
-                        {(['BTC', 'sats'] as const).map(u => (
-                          <motion.button
-                            key={u}
-                            onClick={() => setBtcUnit(u)}
-                            disabled={isSearching}
-                            className={`relative px-3.5 py-1.5 text-xs font-semibold rounded-[8px] transition-colors ${
-                              btcUnit === u ? 'text-label-primary' : 'text-label-secondary'
-                            }`}
-                          >
-                            {btcUnit === u && (
-                              <motion.div
-                                layoutId="btc-unit-active"
-                                className="absolute inset-0 bg-fill-primary rounded-[8px]"
-                                transition={SPRING_FAST}
-                              />
-                            )}
-                            <span className="relative z-10">{u}</span>
-                          </motion.button>
-                        ))}
-                      </div>
-                    </div>
-                    {/* 원화 환산 — 국내 시세를 못 받아왔으면 추정치를 지어내지 않고 상태를 그대로 알린다 */}
-                    <p className="text-sm text-label-tertiary mt-2 num">
-                      {sellKrwEstimate != null
-                        ? `≈ ₩${sellKrwEstimate.toLocaleString('ko-KR')} (수수료 차감 전)`
-                        : '국내 시세를 불러오는 중입니다'}
-                    </p>
-
-                    <div className="sep my-5" />
-
-                    {/* UTXO 개수 — 개인 지갑에서 보낼 때의 온체인 수수료를 좌우하는 입력값 */}
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-label-secondary">지갑 UTXO 개수</p>
-                        <p className="text-[10px] text-label-tertiary mt-0.5 leading-relaxed">
-                          이 금액을 만들려고 지갑에서 합치는 잔액 조각의 수입니다.
-                          조각이 많을수록 트랜잭션이 커져 네트워크 수수료가 올라갑니다.
-                        </p>
-                      </div>
-                      <div className="seg-ctrl inline-flex items-center flex-shrink-0">
-                        <button
-                          onClick={() => setWalletUtxoCount(Math.max(1, walletUtxoCount - 1))}
-                          disabled={isSearching || walletUtxoCount <= 1}
-                          className="w-8 h-8 rounded-[8px] text-label-secondary hover:text-label-primary disabled:opacity-30 transition-colors"
-                          aria-label="UTXO 개수 줄이기"
-                        >
-                          −
-                        </button>
-                        <span className="w-8 text-center text-sm font-bold text-label-primary num">{walletUtxoCount}</span>
-                        <button
-                          onClick={() => setWalletUtxoCount(Math.min(MAX_WALLET_UTXO, walletUtxoCount + 1))}
-                          disabled={isSearching || walletUtxoCount >= MAX_WALLET_UTXO}
-                          className="w-8 h-8 rounded-[8px] text-label-secondary hover:text-label-primary disabled:opacity-30 transition-colors"
-                          aria-label="UTXO 개수 늘리기"
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="sep my-5" />
-
-                    {/* 입금 사전 조건 — 국내 거래소는 입금 출처를 확인하지 못하면 입금을 보류한다 */}
-                    <div>
-                      <p className="text-xs font-semibold text-label-secondary">보낼 지갑을 거래소에 등록해 두셨나요?</p>
-                      <p className="text-[10px] text-label-tertiary mt-0.5 leading-relaxed">
-                        국내 거래소는 등록·인증된 지갑에서 온 입금만 바로 반영합니다.
-                        등록하지 않은 지갑에서 보내면 입금이 보류되거나 증빙 심사를 거칩니다.
-                      </p>
-                      <div className="seg-ctrl grid grid-cols-2 mt-2.5">
-                        {([
-                          { value: false, label: '아직 안 했어요' },
-                          { value: true,  label: '등록했어요' },
-                        ] as const).map(({ value, label }) => (
-                          <button
-                            key={String(value)}
-                            onClick={() => setWalletRegistered(value)}
-                            disabled={isSearching}
-                            className={`relative py-1.5 text-xs font-semibold rounded-[8px] transition-colors disabled:opacity-40 ${
-                              walletRegistered === value ? 'text-label-primary bg-sys-card shadow-card' : 'text-label-tertiary'
-                            }`}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-acc-brand text-3xl font-semibold">₩</span>
-                      <input
-                        type="number"
-                        value={amount}
-                        onChange={e => setAmount(e.target.value)}
-                        disabled={isSearching}
-                        className="flex-1 min-w-0 bg-transparent text-5xl font-bold text-label-primary outline-none
-                          [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none
-                          tracking-tight disabled:opacity-40"
-                        placeholder="100"
-                        min="1"
-                      />
-                      {/* Unit toggle */}
-                      <div className="seg-ctrl inline-flex flex-shrink-0">
-                        {(['만원', '억원'] as const).map(u => (
-                          <motion.button
-                            key={u}
-                            onClick={() => setUnit(u)}
-                            disabled={isSearching}
-                            className={`relative px-4 py-1.5 text-xs font-semibold rounded-[8px] transition-colors ${
-                              unit === u ? 'text-label-primary' : 'text-label-secondary'
-                            }`}
-                          >
-                            {unit === u && (
-                              <motion.div
-                                layoutId="seg-active"
-                                className="absolute inset-0 bg-fill-primary rounded-[8px]"
-                                transition={SPRING_FAST}
-                              />
-                            )}
-                            <span className="relative z-10">{u}</span>
-                          </motion.button>
-                        ))}
-                      </div>
-                    </div>
-                    <p className="text-sm text-label-tertiary mt-2 num">
-                      = ₩{(amountKrw || 0).toLocaleString('ko-KR')}
-                    </p>
-                  </>
-                )}
-              </div>
-
-              {error && (
-                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                  className="flex items-center gap-2 p-3 rounded-xl bg-acc-red/10 text-acc-red text-sm">
-                  <Warning className="w-4 h-4 flex-shrink-0" />
-                  {error}
-                </motion.div>
-              )}
-
-              {/* CTA — 두 버튼 나란히 */}
-              <div className="flex gap-2">
-                <motion.button
-                  onClick={() => handleSearch('recommendation')}
-                  disabled={isSearching || !inputReady}
-                  whileHover={!isSearching && inputReady ? { scale: 1.015, y: -1 } : {}}
-                  whileTap={!isSearching && inputReady ? { scale: 0.975 } : {}}
-                  transition={SPRING_FAST}
-                  className={[
-                    'flex-1 py-4 rounded-2xl font-bold text-sm transition-all flex items-center justify-center gap-2',
-                    isSearching
-                      ? 'bg-acc-brand/70 text-white cursor-not-allowed'
-                      : inputReady
-                        ? 'bg-acc-brand text-white shadow-glow-brand btn-pulse cursor-pointer'
-                        : 'bg-fill-secondary text-label-disabled cursor-not-allowed',
-                  ].join(' ')}
-                >
-                  {isSearching ? (
-                    <>
-                      <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}>
-                        <CircleNotch className="w-4 h-4" />
-                      </motion.div>
-                      계산 중
-                    </>
-                  ) : (
-                    <>
                       <MagnifyingGlass className="w-4 h-4" />
                       추천 경로
-                    </>
-                  )}
-                </motion.button>
-
-                <motion.button
-                  onClick={() => handleSearch('wizard')}
-                  disabled={isSearching || !inputReady}
-                  whileHover={!isSearching && inputReady ? { scale: 1.015, y: -1 } : {}}
-                  whileTap={!isSearching && inputReady ? { scale: 0.975 } : {}}
-                  transition={SPRING_FAST}
-                  className={[
-                    'flex-1 py-4 rounded-2xl font-bold text-sm transition-all flex items-center justify-center gap-2',
-                    isSearching
-                      ? 'bg-fill-secondary text-label-disabled cursor-not-allowed'
-                      : inputReady
-                        ? 'border border-acc-brand text-acc-brand hover:bg-acc-brand/10 cursor-pointer'
-                        : 'bg-fill-secondary text-label-disabled cursor-not-allowed',
-                  ].join(' ')}
-                >
-                  내 경로 찾기
-                </motion.button>
-              </div>
-
-              {/* 가장 저렴한 경로 TOP 5 (위의 방향 선택을 따른다) */}
-              <PopularPathsCard mode={mode} />
+                    </motion.button>
+                    <motion.button
+                      onClick={() => openAmount('wizard')}
+                      whileTap={{ scale: 0.975 }}
+                      transition={SPRING_FAST}
+                      className="flex-1 py-3 rounded-2xl font-bold text-sm border border-acc-brand text-acc-brand hover:bg-acc-brand/10"
+                    >
+                      내 경로 찾기
+                    </motion.button>
+                  </div>
+                }
+              />
 
               {/* 네트워크 비활성 목록 (출금 중단된 BTC/USDT 네트워크) */}
               {disabledNetworks.length > 0 && (

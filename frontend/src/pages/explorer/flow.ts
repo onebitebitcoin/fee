@@ -15,7 +15,7 @@
 import type { PathMode } from '../../types';
 
 export type Phase =
-  | 'input' | 'recommendation' | 'domestic' | 'coin' | 'btc_method'
+  | 'input' | 'amount' | 'recommendation' | 'domestic' | 'coin' | 'btc_method'
   | 'global' | 'global_exit_method' | 'network' | 'destination' | 'swap_service' | 'result';
 
 export type CoinType = 'USDT' | 'BTC' | 'BTC_GLOBAL';
@@ -25,13 +25,13 @@ export type Destination = 'personal' | 'lightning_wallet';
 
 // 진행 방향(애니메이션) 판정용 선형 순서
 export const PHASES: Phase[] = [
-  'input', 'recommendation', 'domestic', 'coin', 'btc_method',
+  'input', 'amount', 'recommendation', 'domestic', 'coin', 'btc_method',
   'global', 'network', 'global_exit_method', 'destination', 'swap_service', 'result',
 ];
 
 // 팔 때의 선형 순서. 선택을 바꿨을 때 뒤쪽 선택을 비우는 기준으로도 쓴다.
 export const SELL_PHASES: Phase[] = [
-  'input', 'recommendation', 'btc_method', 'swap_service', 'coin',
+  'input', 'amount', 'recommendation', 'btc_method', 'swap_service', 'coin',
   'global', 'network', 'domestic', 'result',
 ];
 
@@ -41,7 +41,7 @@ export const phaseIdx = (p: Phase, mode: PathMode = 'buy') =>
 /**
  * 팔 때 phase 에서 선택을 바꾸면 비워야 하는 뒤쪽 선택 단계들.
  * 뒤 단계의 선택지는 앞 단계의 선택으로 걸러진 것이라 앞이 바뀌면 더 이상 유효하지 않다.
- * 선택값이 없는 단계(input/recommendation/result)는 넣지 않는다.
+ * 선택값이 없는 단계(input/amount/recommendation/result)는 넣지 않는다.
  */
 export function sellPhasesAfter(phase: Phase): Phase[] {
   const idx = SELL_PHASES.indexOf(phase);
