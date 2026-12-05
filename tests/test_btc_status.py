@@ -87,6 +87,9 @@ def test_recent_chart_pairs_closes_with_sma50():
     c = F.recent_chart(_series(_cycle()), days=60)
     assert len(c['dates']) == len(c['closes']) == len(c['sma50']) == 60
     assert c['closes'][-1] == 300 and c['sma50'][-1] > 300  # 하락 중이라 가격이 평균 아래
+    assert c['sma50'][-1] == round(sum(_cycle()[-50:]) / 50)
+    head = F.recent_chart(_series(_cycle()), days=10_000)
+    assert head['sma50'][:49] == [None] * 49 and head['sma50'][49] is not None  # 앞 49일은 평균을 낼 수 없다
 
 
 def test_compute_facts_rejects_short_history():
@@ -155,7 +158,8 @@ def test_get_btc_status_combines_history_live_price_and_note(tmp_path):
     assert out['facts']['price'] == 280.0
     assert out['history_as_of'] == last_day.isoformat()
     assert out['note'] is None and out['texts']['headline'].startswith('약세장')
-    assert len(out['facts']['chart']['closes']) == F.CHART_DAYS
+    # 이력이 4년보다 짧으면 있는 기간 전체를 보낸다
+    assert len(out['facts']['chart']['closes']) == min(F.CHART_DAYS, len(closes) + 1)
 
 
 def test_texts_read_naturally():

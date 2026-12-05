@@ -17,8 +17,8 @@ FORWARD_DAYS = 365
 ANALOG_MIN_GAP_DAYS = 60  # 비슷한 날 사이가 이보다 멀면 서로 다른 사례로 센다
 CYCLE_BOTTOM_MIN_DD = -0.70  # 고점 대비 이보다 깊게 내린 하락만 사이클 바닥으로 센다
 VALUATION_HISTORY_FROM = date(2012, 1, 1)
-LAST_SEEN_SKIP_DAYS = 30
-CHART_DAYS = 180  # '이 수준은 언제 이후 처음' 을 찾을 때 최근 며칠은 건너뛴다
+LAST_SEEN_SKIP_DAYS = 30  # '이 수준은 언제 이후 처음' 을 찾을 때 최근 며칠은 건너뛴다
+CHART_DAYS = 1460  # 추세 차트: 화면에서 6개월·1년·4년을 고르므로 4년치를 보낸다
 
 # (상한 MVRV, 이름, 설명). 경계는 적립식 백테스트에서 매수 배수를 나눈 값과 같다.
 VALUATION_ZONES: tuple[tuple[float, str, str], ...] = (
@@ -159,9 +159,13 @@ def analogs(s: Series) -> dict:
 
 
 def recent_chart(s: Series, days: int = CHART_DAYS) -> dict:
-    """추세 미니 차트용: 최근 days 일 종가와 그날의 50일 평균."""
-    start = len(s.closes) - days
-    smas = [_sma(s.closes[: i + 1], TREND_SMA_DAYS) for i in range(start, len(s.closes))]
+    """추세 차트용: 최근 days 일 종가와 그날의 50일 평균(앞 50일이 모자라면 None)."""
+    start = max(0, len(s.closes) - days)
+    prefix = [0.0]
+    for c in s.closes:
+        prefix.append(prefix[-1] + c)
+    n = TREND_SMA_DAYS
+    smas = [(prefix[i + 1] - prefix[i + 1 - n]) / n if i + 1 >= n else None for i in range(start, len(s.closes))]
     return {'dates': [d.isoformat() for d in s.dates[start:]],
             'closes': [round(c) for c in s.closes[start:]],
             'sma50': [round(v) if v is not None else None for v in smas]}
