@@ -3,6 +3,8 @@ import type { BtcStatusResponse } from '../../types';
 
 /** 가격 수준 다섯 칸(매우 쌈 → 과열). 서버 VALUATION_ZONES 순서와 같다. */
 export const ZONE_LABELS = ['매우 쌈', '쌈', '보통', '비쌈', '과열'] as const;
+/** 각 칸의 MVRV 범위. 서버 VALUATION_ZONES 경계(1, 1.5, 2.5, 3.5)와 같다. */
+export const ZONE_RANGES = ['1 미만', '1~1.5', '1.5~2.5', '2.5~3.5', '3.5 이상'] as const;
 
 /** 가격 수준 색. 싼 쪽은 초록, 비싼 쪽은 주황·빨강. */
 export function zoneTone(index: number): string {

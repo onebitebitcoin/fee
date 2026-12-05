@@ -5,7 +5,7 @@ import { SPRING_FAST, fmtKst } from '../constants';
 import { ExFavicon } from '../ui';
 import { fmtEx } from '../../../lib/exchangeNames';
 import { useExplorer } from '../ExplorerContext';
-import { BtcStatusCard } from '../BtcStatusCard';
+import { BtcStatusCard, BtcStatusFootnote } from '../BtcStatusCard';
 import { BtcTrendSection } from '../BtcTrendSection';
 import { NewsKeywordsCard } from '../NewsKeywordsCard';
 import { PopularPathsCard } from '../PopularPathsCard';
@@ -18,7 +18,7 @@ import {
   DISABLED_PREVIEW_COUNT,
   sortLatestDisabledFirst,
 } from '../disabledNetworks';
-import type { AccessStats, NetworkChange, PathMode, WithdrawalRow } from '../../../types';
+import type { AccessStats, BtcStatusResponse, NetworkChange, PathMode, WithdrawalRow } from '../../../types';
 
 // 탐색 방향 — 첫 화면 세그먼트의 표시 순서이자 단일 기준
 const MODE_OPTIONS: { value: PathMode; label: string }[] = [
@@ -54,6 +54,7 @@ function ExchangeMarquee() {
 
 export function InputStep() {
   const [stats, setStats] = useState<AccessStats | null>(null);
+  const [btcStatus, setBtcStatus] = useState<BtcStatusResponse | null>(null);
   const [networkChanges, setNetworkChanges] = useState<NetworkChange[]>([]);
   const [disabledNetworks, setDisabledNetworks] = useState<WithdrawalRow[]>([]);
   const [refreshingDisabled, setRefreshingDisabled] = useState(false);
@@ -223,7 +224,7 @@ export function InputStep() {
               )}
 
               {/* 지금 비트코인 상황: 국면·가격 수준·추세·과거 비교 + LLM 해설 */}
-              <BtcStatusCard />
+              <BtcStatusCard onData={setBtcStatus} />
 
               {/* 비트코인 뉴스 키워드 (my-news 집계) */}
               <NewsKeywordsCard />
@@ -366,6 +367,9 @@ export function InputStep() {
                   데이터 기준: {fmtKst(allData.latestRunAt)} KST
                 </p>
               )}
+              {/* 비트코인 상황 카드의 업데이트 시각·출처·투자 권유 아님 — 카드를 간결하게 두려고 맨 아래로 뺐다 */}
+              {btcStatus && <BtcStatusFootnote data={btcStatus} />}
+
               {/* 방문자 수 — 화면 맨 아래에 작게 둔다 */}
               {stats && (
                 <p className="text-center text-[10px] text-label-quaternary num">
