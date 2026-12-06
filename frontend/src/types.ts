@@ -497,6 +497,10 @@ export interface WeatherInputs {
   change_24h_pct?: number; change_1h_pct?: number; trend_state?: number;
   news_negative_pct?: number | null; news_negative_count?: number; news_positive_count?: number; news_neutral_count?: number;
   community_volume_ratio?: number | null; community_last_24h?: number; community_avg_7d?: number;
+  /** 활성도: 최근 24시간 글 수 ÷ 7일 하루 평균 */
+  news_total_24h?: number; news_avg_7d?: number; news_activity_ratio?: number | null;
+  /** my-cafe 가 LLM 으로 분류한 최근 24시간 카페 글 분위기 */
+  community_negative_count?: number; community_positive_count?: number; community_neutral_count?: number;
 }
 export interface WeatherDayDetail extends WeatherInputs {
   key: WeatherKey;

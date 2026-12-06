@@ -130,8 +130,13 @@ export function newsShares(pos?: number, neg?: number): { pos: number; neg: numb
   return { pos: (p / (p + n)) * 100, neg: (n / (p + n)) * 100 };
 }
 
-/** 커뮤니티 활성도 막대 끝(평소의 몇 배). */
-export const ACTIVITY_SCALE = 3;
+/** 활성도(평소의 몇 배) → 분위기 막대의 진하기(불투명도). 평소(1배)는 0.65, 2배 이상은 가장 진하게, 한산하면 옅게. */
+export function activityOpacity(ratio: number | null | undefined): number {
+  if (ratio == null) return 0.65;
+  return Math.max(0.3, Math.min(1, 0.3 + 0.35 * ratio));
+}
 
-/** 활성도 막대 위 위치(%). 평소(1배)는 1/3 지점, 뇌우 기준(2배)은 2/3 지점. */
-export const activityPos = (ratio: number): number => (Math.max(0, Math.min(ACTIVITY_SCALE, ratio)) / ACTIVITY_SCALE) * 100;
+/** 활성도 한 단어. 막대 아래 글자에 쓴다. */
+export function activityWord(ratio: number): string {
+  return ratio >= 2 ? '매우 활발' : ratio >= 1.3 ? '활발' : ratio >= 0.8 ? '평소 수준' : '한산';
+}

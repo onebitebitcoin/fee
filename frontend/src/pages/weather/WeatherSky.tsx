@@ -40,10 +40,10 @@ export function WeatherSky({ kind, height, className = '', children }: WeatherSk
       )}
       {fx.sparkles.map((s, i) => (
         <span key={`s${i}`} aria-hidden className="absolute w-[5px] h-[5px] rounded-full bg-[#FFF4D6]"
-          style={{ left: s.left, top: s.top, animation: `wx-float ${s.dur} ease-in infinite`, animationDelay: s.delay }} />
+          style={{ left: s.left, top: s.top, animation: `wx-float ${s.dur} ease-in ${s.delay} infinite` }} />
       ))}
       {fx.clouds.map((c, i) => (
-        <div key={`c${i}`} aria-hidden className="absolute" style={{ top: c.top, animation: `wx-drift ${c.dur} linear infinite`, animationDelay: c.delay }}>
+        <div key={`c${i}`} aria-hidden className="absolute" style={{ top: c.top, animation: `wx-drift ${c.dur} linear ${c.delay} infinite` }}>
           <div className="w-16 h-16 rounded-full" style={{
             background: m.cloudColor, opacity: c.opacity, transform: `scale(${c.scale})`,
             boxShadow: `44px 12px 0 -6px ${m.cloudColor}, -38px 14px 0 -10px ${m.cloudColor}, 82px 20px 0 -14px ${m.cloudColor}`,
@@ -52,14 +52,14 @@ export function WeatherSky({ kind, height, className = '', children }: WeatherSk
       ))}
       {fx.winds.map((w, i) => (
         <span key={`w${i}`} aria-hidden className="absolute h-0.5 rounded-full bg-white/45"
-          style={{ top: w.top, width: w.len, animation: `wx-wind ${w.dur} linear infinite`, animationDelay: w.delay }} />
+          style={{ top: w.top, width: w.len, animation: `wx-wind ${w.dur} linear ${w.delay} infinite` }} />
       ))}
       {fx.drops.length > 0 && (
         <div aria-hidden className="absolute top-0 -left-1/4 w-[150%] h-full pointer-events-none" style={{ transform: `rotate(${m.tilt}deg)` }}>
           {fx.drops.map((d, i) => (
             <span key={`d${i}`} className="absolute w-0.5 rounded-full" style={{
               left: d.left, height: d.len, background: `linear-gradient(to bottom, rgba(90,110,140,0), ${dropColor})`,
-              animation: `wx-rain ${d.dur} linear infinite`, animationDelay: d.delay,
+              animation: `wx-rain ${d.dur} linear ${d.delay} infinite`,
             }} />
           ))}
         </div>

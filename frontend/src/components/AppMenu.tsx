@@ -18,6 +18,7 @@ export function isActive(to: string, pathname: string): boolean {
   return to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`);
 }
 
+// 석 줄 버튼은 누르는 영역(44px)을 지키되 -my-2 로 헤더 높이를 늘리지 않는다
 export function AppMenu() {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
@@ -44,7 +45,7 @@ export function AppMenu() {
         aria-expanded={open}
         aria-controls="app-menu-panel"
         aria-label={open ? '메뉴 닫기' : '메뉴 열기'}
-        className="sm:hidden w-11 h-11 -mr-2.5 flex items-center justify-center text-label-secondary"
+        className="sm:hidden w-11 h-11 -mr-2.5 -my-2 flex items-center justify-center text-label-secondary"
       >
         {open ? <X className="w-5 h-5" weight="bold" /> : <List className="w-5 h-5" weight="bold" />}
       </button>

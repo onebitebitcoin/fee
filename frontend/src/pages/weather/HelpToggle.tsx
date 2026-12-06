@@ -25,7 +25,7 @@ export function HelpSection({ heading, helpLabel, help, children, className = ''
           aria-expanded={open}
           aria-controls={panelId}
           aria-label={open ? `${helpLabel} 닫기` : helpLabel}
-          className="w-9 h-9 -mr-1.5 flex items-center justify-center rounded-full text-label-tertiary hover:text-label-secondary hover:bg-fill-primary transition-colors flex-shrink-0"
+          className="w-9 h-9 -mr-1.5 -my-2 flex items-center justify-center rounded-full text-label-tertiary hover:text-label-secondary hover:bg-fill-primary transition-colors flex-shrink-0"
         >
           {open ? <X className="w-4 h-4" weight="bold" /> : <Question className="w-[18px] h-[18px]" weight="bold" />}
         </button>

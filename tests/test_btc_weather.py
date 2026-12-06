@@ -110,3 +110,21 @@ def test_write_atomic_replaces_file(tmp_path):
     wx.write_atomic(path, {'key': 'rain'})
     wx.write_atomic(path, {'key': 'storm'})
     assert json.loads(path.read_text(encoding='utf-8')) == {'key': 'storm'}
+
+
+def test_activity_fields_and_cafe_sentiment():
+    assert wx.activity_fields('news', 900, 600.0) == {'news_total_24h': 900, 'news_avg_7d': 600.0, 'news_activity_ratio': 1.5}
+    assert wx.activity_fields('news', 5, 0)['news_activity_ratio'] is None
+    activity = {'measured_at': '2026-12-06T11:15+09:00',
+                'volumes': {'가투법': {'last_24h': 366, 'last_7d': 2605, 'daily_avg_7d': 372.1}},
+                'sentiment': {'negative': 120, 'positive': 80, 'neutral': 300}}
+    assert wx.cafe_sentiment(activity, NOW) == {'community_negative_count': 120, 'community_positive_count': 80,
+                                                'community_neutral_count': 300}
+    assert wx.cafe_sentiment(activity, NOW + timedelta(hours=9)) == {}   # 오래된 파일
+    assert wx.cafe_sentiment({**activity, 'sentiment': None}, NOW) == {}
+
+
+def test_backfill_adds_news_activity_when_average_known():
+    chart = {'dates': ['d0', 'd1'], 'closes': [100, 101], 'sma50': [None, None]}
+    out = wx.backfill_daily(chart, {'d1': {'negative': 30, 'positive': 70, 'neutral': 50}}, {'d1': 100.0})
+    assert out['d1']['news_total_24h'] == 150 and out['d1']['news_activity_ratio'] == 1.5

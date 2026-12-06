@@ -1,15 +1,16 @@
-// 날씨를 정한 세 지표를 막대 그래프로 보여 준다: 24시간 가격 변화, 뉴스 긍정·부정 비율, 커뮤니티 활성도.
-// 지금 날씨(기상도 페이지 위)와 달력에서 고른 날짜(아래)에서 함께 쓴다. 값이 없는 지표는 '자료 없음'으로 표시한다.
+// 날씨를 정한 지표를 막대 그래프로 보여 준다. 가장 중요한 긍정·부정 비율을 위에 둔다.
+// 뉴스·커뮤니티 막대는 길이가 긍정·부정 비율이고, 진하기가 활성도(평소 대비 글 수)다.
+// 기상도 페이지 위쪽 카드에서 '지금' 또는 달력에서 고른 날짜의 수치를 그린다. 값이 없는 지표는 '자료 없음'으로 표시한다.
 import type { ReactNode } from 'react';
 import type { WeatherInputs } from '../../types';
-import { activityPos, newsShares, priceBar, pricePos } from './weather';
+import { activityOpacity, activityWord, newsShares, priceBar, pricePos } from './weather';
 
 const TREND_LABEL: Record<number, string> = { 1: '상승 추세', [-1]: '하락 추세', 0: '추세 혼조' };
 
 function Row({ label, value, valueTone = 'text-label-primary', children }: { label: string; value: ReactNode; valueTone?: string; children: ReactNode }) {
   return (
     <div>
-      <div className="flex items-baseline justify-between mb-1.5">
+      <div className="flex items-baseline justify-between mb-1">
         <span className="text-[11px] font-semibold text-label-secondary">{label}</span>
         <span className={`text-[13px] font-bold num ${valueTone}`}>{value}</span>
       </div>
@@ -19,7 +20,7 @@ function Row({ label, value, valueTone = 'text-label-primary', children }: { lab
 }
 
 function Missing({ text }: { text: string }) {
-  return <p className="text-[11px] text-label-tertiary py-1">{text}</p>;
+  return <p className="text-[11px] text-label-tertiary">{text}</p>;
 }
 
 /** 눈금 하나(세로 점선)와 그 아래 글자 */
@@ -32,12 +33,57 @@ function Tick({ pos, label }: { pos: number; label: string }) {
   );
 }
 
+const negTone = (neg: number) => (neg >= 50 ? 'text-acc-red' : neg >= 40 ? 'text-acc-orange' : 'text-acc-green');
+
+/** 긍정·부정 비율 막대. 진하기 = 활성도. 분위기 자료가 없고 활성도만 있으면 회색 막대를 활성도 진하기로 그린다. */
+function MoodBar({ label, pos, neg, neutral, ratio, unit, total, avg, missing }: {
+  label: string; pos?: number; neg?: number; neutral?: number; ratio?: number | null; unit: string;
+  total?: number; avg?: number; missing: string;
+}) {
+  const shares = newsShares(pos, neg);
+  const opacity = activityOpacity(ratio);
+  if (!shares && ratio == null) return <Row label={label} value="-" valueTone="text-label-tertiary"><Missing text={missing} /></Row>;
+  return (
+    <Row label={label} value={shares ? `부정 ${shares.neg.toFixed(0)}%` : '분위기 자료 없음'} valueTone={shares ? negTone(shares.neg) : 'text-label-tertiary'}>
+      <div className="relative flex h-3 rounded-full overflow-hidden bg-fill-primary mb-1" style={{ opacity }}
+        role="img" aria-label={`${label}: 긍정 ${shares?.pos.toFixed(0) ?? '-'}%, 부정 ${shares?.neg.toFixed(0) ?? '-'}%, 활성도 ${ratio == null ? '자료 없음' : `평소의 ${ratio.toFixed(1)}배`}`}>
+        {shares ? (
+          <>
+            <span className="bg-acc-green" style={{ width: `${shares.pos}%` }} />
+            <span className="bg-acc-red" style={{ width: `${shares.neg}%` }} />
+          </>
+        ) : <span className="w-full bg-label-tertiary" />}
+        <span className="absolute -top-0.5 -bottom-0.5 left-1/2 border-l-2 border-sys-card" />
+      </div>
+      <div className="flex justify-between gap-2 text-[10px] num">
+        {shares ? (
+          <span>
+            <span className="text-acc-green font-semibold">긍정 {pos ?? 0}</span>
+            <span className="text-label-tertiary"> · 중립 {neutral ?? 0} · </span>
+            <span className="text-acc-red font-semibold">부정 {neg ?? 0}</span>
+          </span>
+        ) : <span className="text-label-tertiary">분위기 분류 전</span>}
+        <span className="text-label-secondary whitespace-nowrap">
+          {ratio == null ? '활성도 자료 없음' : `${activityWord(ratio)} · 평소의 ${ratio.toFixed(1)}배`}
+        </span>
+      </div>
+      {total != null && avg != null && (
+        <p className="text-[9px] text-label-tertiary num mt-0.5">최근 24시간 {unit} {total.toLocaleString()}개 · 평소 하루 {Math.round(avg).toLocaleString()}개</p>
+      )}
+    </Row>
+  );
+}
+
 export function WeatherIndicators({ inputs }: { inputs: WeatherInputs }) {
   const chg = inputs.change_24h_pct;
-  const shares = newsShares(inputs.news_positive_count, inputs.news_negative_count);
-  const ratio = inputs.community_volume_ratio;
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
+      <MoodBar label="뉴스 분위기 · 활성도" pos={inputs.news_positive_count} neg={inputs.news_negative_count}
+        neutral={inputs.news_neutral_count} ratio={inputs.news_activity_ratio} unit="기사"
+        total={inputs.news_total_24h} avg={inputs.news_avg_7d} missing="뉴스 자료 없음" />
+      <MoodBar label="커뮤니티 분위기 · 활성도" pos={inputs.community_positive_count} neg={inputs.community_negative_count}
+        neutral={inputs.community_neutral_count} ratio={inputs.community_volume_ratio} unit="글"
+        total={inputs.community_last_24h} avg={inputs.community_avg_7d} missing="커뮤니티 자료 없음" />
       <Row label="가격 (24시간)" value={chg == null ? '-' : `${chg > 0 ? '+' : ''}${chg.toFixed(1)}%`}
         valueTone={chg == null ? 'text-label-tertiary' : chg < 0 ? 'text-acc-red' : 'text-acc-green'}>
         {chg == null ? <Missing text="가격 자료 없음" /> : (
@@ -51,43 +97,6 @@ export function WeatherIndicators({ inputs }: { inputs: WeatherInputs }) {
               <Tick pos={pricePos(5)} label="+5%" />
             </div>
             {inputs.trend_state != null && <p className="text-[10px] text-label-tertiary">50일 평균 기준 {TREND_LABEL[inputs.trend_state]}</p>}
-          </>
-        )}
-      </Row>
-
-      <Row label="뉴스 분위기" value={shares ? `부정 ${shares.neg.toFixed(0)}%` : '-'}
-        valueTone={!shares ? 'text-label-tertiary' : shares.neg >= 50 ? 'text-acc-red' : shares.neg >= 40 ? 'text-acc-orange' : 'text-acc-green'}>
-        {!shares ? <Missing text="분류된 뉴스가 적어 판정에 쓰지 않았습니다" /> : (
-          <>
-            <div className="relative flex h-2.5 rounded-full overflow-hidden mb-1">
-              <span className="bg-acc-green" style={{ width: `${shares.pos}%` }} />
-              <span className="bg-acc-red" style={{ width: `${shares.neg}%` }} />
-              <span className="absolute -top-0.5 -bottom-0.5 left-1/2 border-l-2 border-sys-card" />
-            </div>
-            <div className="flex justify-between text-[10px] num">
-              <span className="text-acc-green font-semibold">긍정 {inputs.news_positive_count ?? 0}건</span>
-              {inputs.news_neutral_count != null && <span className="text-label-tertiary">중립 {inputs.news_neutral_count}건</span>}
-              <span className="text-acc-red font-semibold">부정 {inputs.news_negative_count ?? 0}건</span>
-            </div>
-          </>
-        )}
-      </Row>
-
-      <Row label="커뮤니티 활성도" value={ratio == null ? '-' : `평소의 ${ratio.toFixed(1)}배`}
-        valueTone={ratio == null ? 'text-label-tertiary' : ratio >= 2 ? 'text-acc-red' : ratio >= 1.3 ? 'text-acc-orange' : 'text-label-primary'}>
-        {ratio == null ? <Missing text="커뮤니티 자료 없음" /> : (
-          <>
-            <div className="relative h-2.5 rounded-full bg-fill-primary mb-4">
-              <span className={`absolute inset-y-0 left-0 rounded-full ${ratio >= 2 ? 'bg-acc-red' : ratio >= 1.3 ? 'bg-acc-orange' : 'bg-acc-blue'}`}
-                style={{ width: `${activityPos(ratio)}%` }} />
-              <Tick pos={activityPos(1)} label="평소" />
-              <Tick pos={activityPos(2)} label="2배" />
-            </div>
-            {inputs.community_last_24h != null && inputs.community_avg_7d != null && (
-              <p className="text-[10px] text-label-tertiary num">
-                최근 24시간 글 {inputs.community_last_24h.toLocaleString()}개 · 평소 하루 {Math.round(inputs.community_avg_7d).toLocaleString()}개
-              </p>
-            )}
           </>
         )}
       </Row>

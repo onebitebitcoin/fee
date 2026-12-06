@@ -142,6 +142,26 @@ def news_negative_pct(db: Path, now: datetime, hours: int = 24) -> float | None:
     return negative_pct(news_counts(db, now, hours))
 
 
+def news_activity(db: Path, now: datetime) -> dict:
+    """최근 24시간 비트코인 관심 글 수와 7일 하루 평균. 활성도 = 24시간 글 수 ÷ 7일 하루 평균(화면 색 진하기)."""
+    last = sum(news_counts(db, now).values())
+    avg = sum(news_counts(db, now, hours=24 * 7).values()) / 7
+    return activity_fields('news', last, avg)
+
+
+def activity_fields(prefix: str, last_24h: int, avg_7d: float) -> dict:
+    return {f'{prefix}_total_24h': last_24h, f'{prefix}_avg_7d': round(avg_7d, 1),
+            f'{prefix}_activity_ratio': round(last_24h / avg_7d, 2) if avg_7d > 0 else None}
+
+
+def cafe_sentiment(activity: dict | None, now: datetime) -> dict:
+    """my-cafe 가 보낸 최근 24시간 글 분위기 개수. 파일이 오래됐거나 분류가 없으면 빈 dict."""
+    if not activity or cafe_totals(activity, now) is None or not isinstance(activity.get('sentiment'), dict):
+        return {}
+    s = activity['sentiment']
+    return {f'community_{k}_count': int(s.get(k, 0)) for k in ('negative', 'positive', 'neutral')}
+
+
 def cafe_totals(activity: dict | None, now: datetime) -> tuple[int, float] | None:
     """(최근 24시간 글 수 합, 7일 하루 평균 합). 수집에 실패한 카페(7일 글 0개)는 빼고, 8시간 넘은 파일은 None."""
     if not activity:
@@ -196,7 +216,8 @@ def daily_trend(closes: list[float], sma50: list[float | None], i: int) -> int:
     return 1 if above and rising else -1 if not above and not rising else 0
 
 
-def backfill_daily(chart: dict, counts_by_day: dict[str, dict[str, int]]) -> dict[str, dict]:
+def backfill_daily(chart: dict, counts_by_day: dict[str, dict[str, int]],
+                   news_avg_by_day: dict[str, float] | None = None) -> dict[str, dict]:
     """지난 날짜의 날씨와 수치. 하루 종가 변화율·일봉 추세·그날 부정 비율로 고르고, 뇌우가 이틀 이어지면 폭풍.
     커뮤니티 글 수는 지난 날짜 기록이 없어 비워 둔다."""
     out: dict[str, dict] = {}
@@ -211,8 +232,12 @@ def backfill_daily(chart: dict, counts_by_day: dict[str, dict[str, int]]) -> dic
         neg = negative_pct(counts)
         level = raw_level(chg, trend, neg, None)
         severe = level >= THUNDER
+        extra = {f'news_{k}_count': v for k, v in counts.items()}
+        avg = (news_avg_by_day or {}).get(dates[i])
+        if avg:
+            extra.update(activity_fields('news', sum(counts.values()), avg))
         out[dates[i]] = snapshot(WEATHERS[STORM if severe and prev_severe else level][0], None, chg, trend, neg,
-                                 None, {f'news_{k}_count': v for k, v in counts.items()})
+                                 None, extra)
         prev_severe = severe
     return out
 
@@ -261,11 +286,14 @@ def run_backfill(days: int) -> int:
     chart = fetch_json(f'{API_BASE}/btc-status')['facts']['chart']
     today = datetime.now(KST).date()
     counts_by_day = {}
-    for k in range(days, 0, -1):
+    for k in range(days + 6, 0, -1):  # 활성도의 7일 평균을 내려고 6일 더 읽는다
         day = today - timedelta(days=k)
         end = datetime(day.year, day.month, day.day, tzinfo=KST) + timedelta(days=1)
         counts_by_day[day.isoformat()] = news_counts(MYNEWS_DB, end.astimezone(timezone.utc))
-    filled = backfill_daily(chart, counts_by_day)
+    ordered = sorted(counts_by_day)
+    news_avg = {d: sum(sum(counts_by_day[x].values()) for x in ordered[i - 6:i + 1]) / 7
+                for i, d in enumerate(ordered) if i >= 6}
+    filled = backfill_daily(chart, {d: counts_by_day[d] for d in ordered[6:]}, news_avg)
     keep = lambda d: dict(sorted(d.items())[-DAILY_KEEP:])  # noqa: E731
     hourly_days = set(prev.get('daily_detail') or {})  # 매시간 판정으로 남은 날짜는 덮어쓰지 않는다
     daily = keep({**{d: v['key'] for d, v in filled.items()}, **(prev.get('daily') or {})})
@@ -296,10 +324,16 @@ def main() -> int:
     except sqlite3.Error as exc:
         log.warning('뉴스 입력 실패, 뉴스 없이 판정: %s', exc)
         neg_pct = None
-    totals = cafe_totals(load_json(CAFE_PATH), now)
+    try:
+        extra.update(news_activity(MYNEWS_DB, now))
+    except sqlite3.Error as exc:
+        log.warning('뉴스 활성도 계산 실패: %s', exc)
+    activity = load_json(CAFE_PATH)
+    totals = cafe_totals(activity, now)
     volume_ratio = None if totals is None else totals[0] / totals[1]
     if totals is not None:
         extra.update({'community_last_24h': totals[0], 'community_avg_7d': round(totals[1], 1)})
+    extra.update(cafe_sentiment(activity, now))  # 화면 그래프용. 판정에는 아직 쓰지 않는다
     out = build(load_json(OUT_PATH), now, chg_24h, chg_1h, trend, neg_pct, volume_ratio, extra)
     write_atomic(OUT_PATH, out)
     log.info('기상도 %s (%s) 저장', out['name'], out['reason'])
