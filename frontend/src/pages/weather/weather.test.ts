@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kstToday, monthGrid, monthSummary, shiftMonth, skyEffects, WEATHER_META, WEATHER_ORDER } from './weather';
+import { activityPos, kstToday, monthGrid, monthSummary, newsShares, priceBar, pricePos, shiftMonth, skyEffects, WEATHER_META, WEATHER_ORDER } from './weather';
 
 describe('weather', () => {
   it('날씨가 궂을수록 비가 많고, 뇌우·폭풍만 번개가 친다', () => {
@@ -33,5 +33,25 @@ describe('weather', () => {
     expect(shiftMonth(2026, 12, 1)).toEqual({ year: 2027, month: 1 });
     const daily = { '2026-11-30': 'cloudy', '2026-12-01': 'cloudy', '2026-12-03': 'thunder', '2026-12-04': 'storm', '2026-12-05': 'storm' } as const;
     expect(monthSummary(daily, 2026, 12)).toEqual([{ key: 'cloudy', days: 1 }, { key: 'thunder', days: 1 }, { key: 'storm', days: 2 }]);
+  });
+});
+
+describe('weather 지표 그래프', () => {
+  it('가격 막대는 0 을 가운데 두고 하락은 왼쪽, 상승은 오른쪽으로 뻗는다', () => {
+    expect(priceBar(-7.5)).toEqual({ left: 25, width: 25 });
+    expect(priceBar(3)).toEqual({ left: 50, width: 10 });
+    expect(priceBar(-40)).toEqual({ left: 0, width: 50 });
+    expect(pricePos(-3)).toBe(40);
+  });
+
+  it('뉴스 비율은 긍정·부정만으로 나누고, 둘 다 없으면 null', () => {
+    expect(newsShares(46, 54)).toEqual({ pos: 46, neg: 54 });
+    expect(newsShares(0, 0)).toBeNull();
+    expect(newsShares(undefined, 3)).toEqual({ pos: 0, neg: 100 });
+  });
+
+  it('활성도는 평소 1배가 1/3, 3배 이상은 끝', () => {
+    expect(activityPos(1)).toBeCloseTo(33.33, 1);
+    expect(activityPos(5)).toBe(100);
   });
 });

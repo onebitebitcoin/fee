@@ -33,8 +33,11 @@ def load_weather(path: Path, now: datetime | None = None) -> dict:
     except ValueError as e:
         raise WeatherUnavailable(f'기상도 파일의 시각 형식이 올바르지 않습니다: {e}') from e
     daily = {d: k for d, k in (data.get('daily') or {}).items() if k in WEATHER_KEYS}
+    detail = {d: v for d, v in (data.get('daily_detail') or {}).items()
+              if isinstance(v, dict) and v.get('key') in WEATHER_KEYS}
+    history = [h for h in (data.get('history') or []) if isinstance(h, dict) and h.get('key') in WEATHER_KEYS]
     return {
         'key': data['key'], 'name': data.get('name', ''), 'reason': data.get('reason', ''),
         'generated_at': data['generated_at'], 'stale': now - generated > STALE_AFTER,
-        'inputs': data.get('inputs') or {}, 'daily': daily,
+        'inputs': data.get('inputs') or {}, 'daily': daily, 'daily_detail': detail, 'history': history,
     }

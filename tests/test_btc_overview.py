@@ -89,9 +89,12 @@ def test_load_weather_flags_stale_filters_daily_and_rejects_bad_files(tmp_path):
         btc_weather.load_weather(p, NOW)
     p.write_text(json.dumps({'key': 'storm', 'name': '폭풍', 'reason': '24시간 -14.8%',
                              'generated_at': (NOW - timedelta(hours=4)).isoformat(),
-                             'daily': {'2026-11-08': 'storm', '2026-11-07': 'bogus'}}))
+                             'daily': {'2026-11-08': 'storm', '2026-11-07': 'bogus'},
+                             'daily_detail': {'2026-11-08': {'key': 'storm', 'change_24h_pct': -14.8}, '2026-11-07': {'key': 'x'}},
+                             'history': [{'t': NOW.isoformat(), 'key': 'storm', 'neg': 54.0}, {'key': 'bad'}]}))
     w = btc_weather.load_weather(p, NOW)
     assert w['stale'] is True and w['daily'] == {'2026-11-08': 'storm'} and w['name'] == '폭풍'
+    assert list(w['daily_detail']) == ['2026-11-08'] and len(w['history']) == 1
     assert btc_weather.load_weather(p, NOW - timedelta(hours=2))['stale'] is False
 
 
@@ -103,4 +106,4 @@ def test_btc_weather_api(tmp_path, mocker):
     assert client.get('/api/v1/market/btc-weather').status_code == 503
     p.write_text(json.dumps({'key': 'rain', 'name': '비', 'reason': 'r', 'generated_at': datetime.now(timezone.utc).isoformat()}))
     r = client.get('/api/v1/market/btc-weather')
-    assert r.status_code == 200 and r.json()['key'] == 'rain' and r.json()['stale'] is False and r.json()['daily'] == {}
+    assert r.status_code == 200 and r.json()['key'] == 'rain' and r.json()['stale'] is False and r.json()['daily'] == {} and r.json()['daily_detail'] == {}

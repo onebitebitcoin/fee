@@ -486,10 +486,20 @@ export interface BtcWeatherResponse {
   reason: string;
   generated_at: string;
   stale: boolean;
-  inputs: {
-    change_24h_pct?: number; change_1h_pct?: number; trend_state?: number;
-    news_negative_pct?: number | null; community_volume_ratio?: number | null;
-  };
+  inputs: WeatherInputs;
   /** 한국 날짜('2026-12-05') → 그날 가장 궂었던 날씨 */
   daily: Record<string, WeatherKey>;
+  /** 한국 날짜 → 그날 가장 궂었던 시각의 판정 수치. 달력에서 날짜를 누르면 보여 준다 */
+  daily_detail: Record<string, WeatherDayDetail>;
+}
+/** 판정 수치. 값이 없으면 그 항목은 판정에 쓰지 않은 것이다(뉴스 분류 부족, 커뮤니티 파일 오래됨, 지난 날짜). */
+export interface WeatherInputs {
+  change_24h_pct?: number; change_1h_pct?: number; trend_state?: number;
+  news_negative_pct?: number | null; news_negative_count?: number; news_positive_count?: number; news_neutral_count?: number;
+  community_volume_ratio?: number | null; community_last_24h?: number; community_avg_7d?: number;
+}
+export interface WeatherDayDetail extends WeatherInputs {
+  key: WeatherKey;
+  /** 이 수치를 잰 시각. null 이면 일봉으로 채운 지난 날짜(커뮤니티 수치 없음) */
+  at: string | null;
 }

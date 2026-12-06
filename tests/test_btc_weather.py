@@ -50,6 +50,13 @@ def test_build_writes_reason_history_and_worst_weather_of_the_day():
     again = wx.build(calmer, NOW + timedelta(hours=1), -4.0, 0.1, -1, 40.0, None)
     assert again['key'] == 'rain' and again['daily'] == {'2026-12-06': 'thunder'}  # 그날 가장 궂었던 날씨를 남긴다
     assert len(again['history']) == 2
+    assert again['history'][-1] == {'t': (NOW + timedelta(hours=1)).isoformat(), 'key': 'rain', 'chg': -4.0, 'neg': 40.0, 'vol': None}
+
+
+def test_build_passes_graph_inputs_through():
+    out = wx.build(None, NOW, 0.3, 0.1, -1, 54.0, 1.4, {'news_negative_count': 54, 'community_last_24h': 1401})
+    assert out['inputs']['news_negative_count'] == 54 and out['inputs']['community_last_24h'] == 1401
+    assert out['inputs']['news_negative_pct'] == 54.0
 
 
 def test_cafe_volume_ratio_skips_failed_cafes_and_stale_files():
@@ -61,6 +68,7 @@ def test_cafe_volume_ratio_skips_failed_cafes_and_stale_files():
     assert round(wx.cafe_volume_ratio(activity, NOW), 2) == round((366 + 992) / (372.1 + 610.3), 2)
     assert wx.cafe_volume_ratio(activity, NOW + timedelta(hours=9)) is None
     assert wx.cafe_volume_ratio(None, NOW) is None
+    assert wx.cafe_totals(activity, NOW) == (366 + 992, 372.1 + 610.3)
 
 
 def test_news_negative_pct_counts_btc_interested_items_in_window(tmp_path):
@@ -76,13 +84,25 @@ def test_news_negative_pct_counts_btc_interested_items_in_window(tmp_path):
     conn.commit()
     conn.close()
     assert wx.news_negative_pct(db, NOW) == 75.0
+    assert wx.news_counts(db, NOW) == {'negative': 30, 'positive': 10, 'neutral': 0}
     assert wx.news_negative_pct(db, NOW - timedelta(hours=3)) is None  # 분류된 글이 30개 미만
 
 
-def test_backfill_marks_second_thunder_day_as_storm():
+def test_backfill_marks_second_thunder_day_as_storm_and_keeps_numbers():
     chart = {'dates': ['d0', 'd1', 'd2', 'd3'], 'closes': [100, 101, 90, 78], 'sma50': [None, None, None, None]}
-    out = wx.backfill_daily(chart, {'d1': 30.0, 'd2': 49.0, 'd3': 54.0})
-    assert out == {'d1': 'partly', 'd2': 'thunder', 'd3': 'storm'}
+    c = lambda n, p: {'negative': n, 'positive': p, 'neutral': 5}  # noqa: E731
+    out = wx.backfill_daily(chart, {'d1': c(30, 70), 'd2': c(49, 51), 'd3': c(54, 46)})
+    assert {d: v['key'] for d, v in out.items()} == {'d1': 'partly', 'd2': 'thunder', 'd3': 'storm'}
+    assert out['d2']['change_24h_pct'] == -10.89 and out['d2']['news_negative_pct'] == 49.0
+    assert out['d2']['news_negative_count'] == 49 and out['d2']['at'] is None
+
+
+def test_daily_detail_keeps_the_worst_moment_of_the_day():
+    out = wx.build(None, NOW, -8.0, -0.4, -1, 54.0, None)
+    assert out['daily_detail']['2026-12-06']['key'] == 'thunder'
+    calmer = {**out, 'state': {'level': wx.RAIN, 'pending': wx.RAIN, 'severe_since': None}}
+    again = wx.build(calmer, NOW + timedelta(hours=1), -4.0, 0.1, -1, 40.0, None)
+    assert again['daily_detail']['2026-12-06']['change_24h_pct'] == -8.0  # 더 궂었던 시각의 수치를 남긴다
 
 
 def test_write_atomic_replaces_file(tmp_path):

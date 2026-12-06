@@ -19,13 +19,7 @@ import {
   DISABLED_PREVIEW_COUNT,
   sortLatestDisabledFirst,
 } from '../disabledNetworks';
-import type { AccessStats, NetworkChange, PathMode, WithdrawalRow } from '../../../types';
-
-// 탐색 방향 — 첫 화면 세그먼트의 표시 순서이자 단일 기준
-const MODE_OPTIONS: { value: PathMode; label: string }[] = [
-  { value: 'buy',  label: '살 때' },
-  { value: 'sell', label: '팔 때' },
-];
+import type { AccessStats, NetworkChange, WithdrawalRow } from '../../../types';
 
 const EXCHANGES = [
   'upbit', 'bithumb', 'coinone', 'korbit', 'gopax',
@@ -96,7 +90,7 @@ export function InputStep() {
   const sortedDisabled = sortLatestDisabledFirst(disabledNetworks, sinceOfDisabled);
 
   const {
-    mode, setMode, openAmount,
+    openAmount,
     allData, btcPrice, btcPriceLoading, usdtPremium,
   } = useExplorer();
 
@@ -232,31 +226,9 @@ export function InputStep() {
               {/* 비트코인 뉴스 키워드 (my-news 집계) */}
               <NewsKeywordsCard />
 
-              {/* 가장 저렴한 경로 TOP 5 — 위에 방향(살 때/팔 때), 아래에 경로 찾기 버튼. 금액은 다음 화면(AmountStep)에서 받는다 */}
+              {/* 가장 저렴한 출금 경로(살 때 TOP 5) — 아래에 경로 찾기 버튼. 살 때/팔 때와 금액은 다음 화면(AmountStep)에서 고른다 */}
               <PopularPathsCard
-                mode={mode}
-                top={
-                  <div className="seg-ctrl grid grid-cols-2 mb-3">
-                    {MODE_OPTIONS.map(({ value, label }) => (
-                      <motion.button
-                        key={value}
-                        onClick={() => setMode(value)}
-                        className={`relative py-2 text-sm font-bold rounded-[8px] transition-colors ${
-                          mode === value ? 'text-label-primary' : 'text-label-tertiary'
-                        }`}
-                      >
-                        {mode === value && (
-                          <motion.div
-                            layoutId="mode-seg-active"
-                            className="absolute inset-0 bg-sys-card rounded-[8px] shadow-card"
-                            transition={SPRING_FAST}
-                          />
-                        )}
-                        <span className="relative z-10">{label}</span>
-                      </motion.button>
-                    ))}
-                  </div>
-                }
+                mode="buy"
                 bottom={
                   <div className="flex gap-2 mt-3">
                     <motion.button

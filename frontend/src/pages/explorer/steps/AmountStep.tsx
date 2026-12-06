@@ -1,12 +1,12 @@
 // 금액 입력 단계. 첫 화면 TOP 5 카드 아래 '추천 경로'·'내 경로 찾기' 버튼을 누르면 이 화면으로 온다.
-// 방향(살 때/팔 때)은 첫 화면에서 이미 골랐고, 여기서는 금액(팔 때는 수량·UTXO·지갑 등록)만 받는다.
+// 메뉴의 '수수료 계산기'(/calculator)도 이 화면에서 시작하므로, 맨 위에서 방향(살 때/팔 때)을 바꿀 수 있다.
+// 방향을 바꾸면 setMode 가 받아 둔 경로와 선택을 비운다. 금액 입력값은 방향마다 따로 있어 그대로 남는다.
 import { motion } from 'motion/react';
 import { CircleNotch, MagnifyingGlass, Warning } from '@phosphor-icons/react';
 import { SPRING_FAST } from '../constants';
 import { useExplorer } from '../ExplorerContext';
+import { ModeSegment } from '../ModeSegment';
 import type { PathMode } from '../../../types';
-
-const MODE_TITLE: Record<PathMode, string> = { buy: '살 때', sell: '팔 때' };
 
 const MODE_DESC: Record<PathMode, string> = {
   buy:  '국내 거래소에서 원화로 비트코인을 사서 개인 지갑으로 받을 때 드는 수수료를 비교합니다.',
@@ -19,7 +19,7 @@ const MAX_WALLET_UTXO = 20;
 
 export function AmountStep() {
   const {
-    mode,
+    mode, setMode,
     amount, setAmount, unit, setUnit, amountKrw,
     amountBtcInput, setAmountBtcInput, btcUnit, setBtcUnit,
     walletUtxoCount, setWalletUtxoCount, amountBtc, inputReady,
@@ -38,8 +38,8 @@ export function AmountStep() {
   return (
     <>
               <div className="ios-card rounded-3xl p-6">
-                <p className="text-[13px] font-bold text-label-primary">{MODE_TITLE[mode]}</p>
-                <p className="text-[11px] text-label-tertiary mt-1 mb-5 leading-relaxed">
+                <ModeSegment mode={mode} onChange={setMode} layoutId="amount-mode-seg" disabled={isSearching} />
+                <p className="text-[11px] text-label-tertiary mt-3 mb-5 leading-relaxed">
                   {MODE_DESC[mode]}
                 </p>
 

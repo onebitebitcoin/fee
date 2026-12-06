@@ -1,5 +1,6 @@
-// 첫 화면 '가장 저렴한 경로 TOP 5'. 업비트·빗썸 ↔ 바이낸스·OKX 로 짠 간결한 경로 중 지금 쓸 수 있는 것만 보여 준다.
-// 고르는 규칙은 백엔드(domain/popular_paths.py)에 있고, 이 카드는 방향(살 때/팔 때)에 맞는 목록을 그린다.
+// 첫 화면 '가장 저렴한 출금 경로'. 업비트·빗썸 → 바이낸스·OKX → 개인 지갑으로 짠 간결한 경로 중 지금 쓸 수 있는 것만 보여 준다.
+// 고르는 규칙은 백엔드(domain/popular_paths.py)에 있다. 첫 화면은 살 때(출금) 목록만 보여 주고,
+// 살 때/팔 때 전환은 '추천 경로'·'내 경로 찾기'를 누른 뒤 금액 입력 화면에서 한다(0.23.2).
 // 평소에는 주요 이슈 카드처럼 1~5위가 한 줄씩 넘어가고, 누르면 순위 전체가 펼쳐진다.
 import { useEffect, useState, type ReactNode } from 'react';
 import { CaretDown, CaretRight } from '@phosphor-icons/react';
@@ -15,13 +16,11 @@ const ROLL_MS = 2600;
 
 interface PopularPathsCardProps {
   mode: PathMode;
-  /** 제목 아래에 넣을 요소(첫 화면은 살 때/팔 때 탭) */
-  top?: ReactNode;
   /** 카드 맨 아래에 넣을 요소(첫 화면은 추천 경로·내 경로 찾기 버튼) */
   bottom?: ReactNode;
 }
 
-export function PopularPathsCard({ mode, top, bottom }: PopularPathsCardProps) {
+export function PopularPathsCard({ mode, bottom }: PopularPathsCardProps) {
   const [data, setData] = useState<PopularPathsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -50,10 +49,9 @@ export function PopularPathsCard({ mode, top, bottom }: PopularPathsCardProps) {
   return (
     <div className="ios-card rounded-2xl px-4 py-3">
       <div className="flex items-baseline justify-between mb-2">
-        <p className="text-[12px] font-bold text-label-primary">가장 저렴한 경로 TOP 5</p>
+        <p className="text-[12px] font-bold text-label-primary">가장 저렴한 출금 경로</p>
         {data && <p className="text-[10px] text-label-tertiary num">{popularBasisLabel(data)}</p>}
       </div>
-      {top}
 
       {!data ? (
         <p className={`text-[11px] text-center py-1 ${error ? 'text-acc-red' : 'text-label-tertiary'}`}>

@@ -107,3 +107,31 @@ export function monthSummary(daily: Record<string, WeatherKey>, year: number, mo
   for (const [d, k] of Object.entries(daily)) if (d.startsWith(prefix)) counts.set(k, (counts.get(k) ?? 0) + 1);
   return WEATHER_ORDER.filter(k => counts.has(k)).map(k => ({ key: k, days: counts.get(k)! }));
 }
+
+// ── 지표 그래프 ─────────────────────────────────────────────────
+
+/** 가격 막대 눈금 끝(±%). 이보다 크게 움직이면 막대 끝에 붙인다. */
+export const PRICE_SCALE = 15;
+
+/** 0 을 가운데 둔 가격 변화 막대의 위치(%). 하락은 가운데에서 왼쪽, 상승은 오른쪽으로 뻗는다. */
+export function priceBar(chgPct: number): { left: number; width: number } {
+  const v = Math.max(-PRICE_SCALE, Math.min(PRICE_SCALE, chgPct));
+  const w = (Math.abs(v) / PRICE_SCALE) * 50;
+  return { left: v < 0 ? 50 - w : 50, width: w };
+}
+
+/** 가격 막대 위 눈금 위치(%). */
+export const pricePos = (chgPct: number): number => 50 + (Math.max(-PRICE_SCALE, Math.min(PRICE_SCALE, chgPct)) / PRICE_SCALE) * 50;
+
+/** 뉴스 감성 막대: 긍정·부정 비율(%). 긍정·부정이 하나도 없으면 null. 중립은 비율에서 뺀다(판정과 같은 기준). */
+export function newsShares(pos?: number, neg?: number): { pos: number; neg: number } | null {
+  const p = pos ?? 0, n = neg ?? 0;
+  if (p + n === 0) return null;
+  return { pos: (p / (p + n)) * 100, neg: (n / (p + n)) * 100 };
+}
+
+/** 커뮤니티 활성도 막대 끝(평소의 몇 배). */
+export const ACTIVITY_SCALE = 3;
+
+/** 활성도 막대 위 위치(%). 평소(1배)는 1/3 지점, 뇌우 기준(2배)은 2/3 지점. */
+export const activityPos = (ratio: number): number => (Math.max(0, Math.min(ACTIVITY_SCALE, ratio)) / ACTIVITY_SCALE) * 100;
