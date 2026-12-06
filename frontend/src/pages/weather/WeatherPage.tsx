@@ -114,6 +114,7 @@ function RulesHelp({ inputs }: { inputs: WeatherInputs | null }) {
         <li><b className="text-label-primary">분위기 막대</b>: 길이는 긍정(초록)과 부정(빨강) 비율이고, 중립 글은 비율에서 뺍니다. 진할수록 평소보다 글이 많다(활성도가 높다)는 뜻입니다.</li>
         <li><b className="text-label-primary">뉴스</b>: 최근 24시간 수집한 비트코인 기사·트윗. 활성도는 지난 7일 하루 평균과 비교합니다. 분류된 글이 30건보다 적으면 판정에 쓰지 않습니다.</li>
         <li><b className="text-label-primary">커뮤니티</b>: 네이버 비트코인 카페 3곳과 디시 비트코인 갤러리. 4시간마다 글 수를 세고 AI 로 글 분위기를 분류합니다.</li>
+        <li><b className="text-label-primary">코인니스 독자 투표</b>: 코인니스 속보에 독자가 누른 상승·하락 투표(최근 24시간). 독자 투표는 평소에도 상승 쪽이 많아서, 지난 7일 평소 하락 비율보다 얼마나 많은지로 판정에 넣습니다. 평소와 같으면 중간값 35%이고, 평소보다 1%p 많을 때마다 2%p 올립니다. 기록이 하루치 쌓이기 전에는 판정에 쓰지 않습니다.</li>
         <li><b className="text-label-primary">부정 비율</b>: 뉴스와 커뮤니티 부정 비율을 같은 비중으로 평균해 날씨 판정에 씁니다. 한쪽 자료가 없으면 다른 쪽 값만 씁니다.</li>
         <li><b className="text-label-primary">가격</b>: 바이낸스 1시간봉으로 잰 24시간 변화율. 점선은 날씨가 바뀌는 기준(-7% 뇌우, -3% 비, +5% 맑음)입니다.</li>
       </ul>

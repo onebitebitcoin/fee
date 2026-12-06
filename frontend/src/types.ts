@@ -503,6 +503,9 @@ export interface WeatherInputs {
   community_negative_count?: number; community_positive_count?: number; community_neutral_count?: number;
   /** 판정에 쓴 부정 비율 = 뉴스·커뮤니티 부정 비율 평균(한쪽만 있으면 그 값) */
   negative_pct?: number | null; community_negative_pct?: number | null;
+  /** 코인니스 속보에 독자가 누른 상승·하락 투표(최근 24시간). 판정에는 평소 하락 비율과 비교한 reader_negative_pct 를 쓴다 */
+  reader_bull_count?: number; reader_bear_count?: number; reader_bear_pct?: number | null;
+  reader_baseline_pct?: number | null; reader_negative_pct?: number | null;
 }
 export interface WeatherDayDetail extends WeatherInputs {
   key: WeatherKey;
