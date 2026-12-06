@@ -9,7 +9,7 @@ import type { BtcWeatherResponse, WeatherInputs, WeatherKey } from '../../types'
 import { HelpSection } from './HelpToggle';
 import { useBtcWeather } from './WeatherBanner';
 import { IndicatorNumbers, WeatherIndicators } from './WeatherIndicators';
-import { WEATHER_ICON, WeatherSky } from './WeatherSky';
+import { WEATHER_ICON, WEATHER_NAME_CLASS, WeatherSky } from './WeatherSky';
 import { kstToday, monthGrid, shiftMonth, WEATHER_META, WEATHER_ORDER, WEATHER_RULES } from './weather';
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
@@ -56,16 +56,19 @@ function WeatherSummary({ view, onReset }: { view: View; onReset: (() => void) |
       <WeatherSky key={view.key} kind={view.key} height={112}>
         {/* 글자 묶음을 위아래 가운데에 두어 위·아래 여백을 같게 한다 */}
         <div className="h-full px-5 flex flex-col justify-center">
-          <p className="text-xs font-semibold opacity-85 num">{view.title}{view.stale && ' · 갱신 지연'}</p>
-          <div className="flex items-center gap-2.5 mt-1">
-            <Icon className="w-10 h-10" weight="bold" />
-            <span className="text-[40px] font-black tracking-tight leading-none">{WEATHER_META[view.key].name}</span>
+          {/* '지금 날씨 보기'는 제목 줄 오른쪽에 두어, 날씨 이름('구름 조금' 등)이 줄바꿈되지 않게 한다 */}
+          <div className="flex items-center justify-between gap-2 min-h-7">
+            <p className="text-xs font-semibold opacity-85 num whitespace-nowrap">{view.title}{view.stale && ' · 갱신 지연'}</p>
             {onReset && (
               <button type="button" onClick={onReset}
-                className="ml-auto flex items-center gap-1 min-h-9 px-3 rounded-full bg-black/25 text-white text-[11px] font-semibold">
+                className="flex items-center gap-1 min-h-7 -my-1 px-2.5 rounded-full bg-black/25 text-white text-[11px] font-semibold whitespace-nowrap">
                 <ArrowCounterClockwise className="w-3.5 h-3.5" weight="bold" />지금 날씨 보기
               </button>
             )}
+          </div>
+          <div className="flex items-center gap-2.5 mt-1">
+            <Icon className="w-10 h-10 flex-shrink-0" weight="bold" />
+            <span className={WEATHER_NAME_CLASS}>{WEATHER_META[view.key].name}</span>
           </div>
         </div>
       </WeatherSky>
@@ -186,7 +189,7 @@ function YearView({ year, onOpenMonth, ...grid }: DayGridProps & { year: number;
       </div>
       <ul className="flex flex-wrap gap-x-3 gap-y-1 mt-3 px-1 text-[10px] text-label-secondary" aria-label="색 설명">
         {WEATHER_ORDER.map(k => (
-          <li key={k} className="flex items-center gap-1">
+          <li key={k} className="flex items-center gap-1 whitespace-nowrap">
             <span className="w-2.5 h-2.5 rounded-[2px]" style={{ backgroundColor: WEATHER_META[k].swatch }} />{WEATHER_META[k].name}
           </li>
         ))}

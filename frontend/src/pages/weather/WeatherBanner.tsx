@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { CaretRight } from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import type { BtcWeatherResponse } from '../../types';
-import { WEATHER_ICON, WeatherSky } from './WeatherSky';
+import { WEATHER_ICON, WEATHER_NAME_CLASS, WeatherSky } from './WeatherSky';
 
 const REFRESH_MS = 10 * 60 * 1000;
 
@@ -46,8 +46,8 @@ export function WeatherBanner() {
             <span className="flex items-center gap-0.5">자세히 보기<CaretRight className="w-3 h-3" weight="bold" /></span>
           </div>
           <div className="flex items-center gap-2.5 mt-1">
-            <Icon className="w-10 h-10" weight="bold" />
-            <span className="text-[40px] font-black tracking-tight leading-none">{data.name}</span>
+            <Icon className="w-10 h-10 flex-shrink-0" weight="bold" />
+            <span className={WEATHER_NAME_CLASS}>{data.name}</span>
             {data.stale && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-black/25 text-white">갱신 지연</span>}
           </div>
         </div>

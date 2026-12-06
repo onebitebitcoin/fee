@@ -76,3 +76,6 @@ export function WeatherSky({ kind, height, className = '', children }: WeatherSk
     </div>
   );
 }
+
+/** 하늘 위 큰 날씨 이름. '구름 조금'이 좁은 휴대폰에서도 한 줄에 들어가도록 화면 폭에 맞춰 30~40px 사이로 줄인다. */
+export const WEATHER_NAME_CLASS = 'text-[clamp(30px,10vw,40px)] font-black tracking-tight leading-none whitespace-nowrap';
