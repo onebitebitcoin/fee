@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowCounterClockwise, CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { BoardLayout } from '../board/BoardLayout';
-import { fmtKstDateTime } from '../explorer/btcStatus';
 import type { BtcWeatherResponse, WeatherInputs, WeatherKey } from '../../types';
 import { HelpSection } from './HelpToggle';
 import { useBtcWeather } from './WeatherBanner';
@@ -15,19 +14,13 @@ import { kstToday, monthGrid, shiftMonth, WEATHER_META, WEATHER_ORDER, WEATHER_R
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 
-/** 위쪽 영역에 그릴 내용: 지금 날씨, 또는 달력에서 고른 날짜 */
-interface View { key: WeatherKey; title: string; caption: string; inputs: WeatherInputs | null }
+/** 위쪽 영역에 그릴 내용: 지금 날씨, 또는 달력에서 고른 날짜. 제목에 판정 시각은 붙이지 않고, 갱신이 늦을 때만 '갱신 지연'을 알린다. */
+interface View { key: WeatherKey; title: string; stale: boolean; inputs: WeatherInputs | null }
 
 function viewOf(data: BtcWeatherResponse, picked: string | null): View {
-  if (!picked) {
-    return { key: data.key, title: '지금 비트코인 날씨', caption: `${fmtKstDateTime(data.generated_at)} 판정${data.stale ? ' · 갱신 지연' : ''}`, inputs: data.inputs };
-  }
+  if (!picked) return { key: data.key, title: '지금 비트코인 날씨', stale: data.stale, inputs: data.inputs };
   const [, m, d] = picked.split('-').map(Number);
-  const detail = data.daily_detail?.[picked];
-  const caption = !detail ? '지표 기록 없음'
-    : detail.at ? `그날 가장 궂었던 ${fmtKstDateTime(detail.at).split(' ')[1]} 판정`
-      : '하루 종가 기준';
-  return { key: data.daily[picked], title: `${m}월 ${d}일 비트코인 날씨`, caption, inputs: detail ?? null };
+  return { key: data.daily[picked], title: `${m}월 ${d}일 비트코인 날씨`, stale: false, inputs: data.daily_detail?.[picked] ?? null };
 }
 
 export default function WeatherPage() {
@@ -63,7 +56,7 @@ function WeatherSummary({ view, onReset }: { view: View; onReset: (() => void) |
       <WeatherSky key={view.key} kind={view.key} height={112}>
         {/* 글자 묶음을 위아래 가운데에 두어 위·아래 여백을 같게 한다 */}
         <div className="h-full px-5 flex flex-col justify-center">
-          <p className="text-xs font-semibold opacity-85 num">{view.title} · {view.caption}</p>
+          <p className="text-xs font-semibold opacity-85 num">{view.title}{view.stale && ' · 갱신 지연'}</p>
           <div className="flex items-center gap-2.5 mt-1">
             <Icon className="w-10 h-10" weight="bold" />
             <span className="text-[40px] font-black tracking-tight leading-none">{WEATHER_META[view.key].name}</span>
