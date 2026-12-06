@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activityOpacity, activityWord, kstToday, monthGrid, monthSummary, newsShares, priceBar, pricePos, shiftMonth, skyEffects, WEATHER_META, WEATHER_ORDER } from './weather';
+import { activityOpacity, activityWord, kstToday, monthGrid, newsShares, priceBar, pricePos, shiftMonth, skyEffects, WEATHER_META, WEATHER_ORDER } from './weather';
 
 describe('weather', () => {
   it('날씨가 궂을수록 비가 많고, 뇌우·폭풍만 번개가 친다', () => {
@@ -28,11 +28,9 @@ describe('weather', () => {
     expect(weeks[4][4]).toEqual({ date: '2026-12-31', day: 31, inMonth: true });
   });
 
-  it('달 이동과 그 달 날씨별 일수', () => {
+  it('달 이동', () => {
     expect(shiftMonth(2026, 1, -1)).toEqual({ year: 2025, month: 12 });
     expect(shiftMonth(2026, 12, 1)).toEqual({ year: 2027, month: 1 });
-    const daily = { '2026-11-30': 'cloudy', '2026-12-01': 'cloudy', '2026-12-03': 'thunder', '2026-12-04': 'storm', '2026-12-05': 'storm' } as const;
-    expect(monthSummary(daily, 2026, 12)).toEqual([{ key: 'cloudy', days: 1 }, { key: 'thunder', days: 1 }, { key: 'storm', days: 2 }]);
   });
 });
 

@@ -9,9 +9,9 @@ import { fmtKstDateTime } from '../explorer/btcStatus';
 import type { BtcWeatherResponse, WeatherInputs, WeatherKey } from '../../types';
 import { HelpSection } from './HelpToggle';
 import { useBtcWeather } from './WeatherBanner';
-import { WeatherIndicators } from './WeatherIndicators';
+import { IndicatorNumbers, WeatherIndicators } from './WeatherIndicators';
 import { WEATHER_ICON, WeatherSky } from './WeatherSky';
-import { kstToday, monthGrid, monthSummary, shiftMonth, WEATHER_META, WEATHER_ORDER, WEATHER_RULES } from './weather';
+import { kstToday, monthGrid, shiftMonth, WEATHER_META, WEATHER_ORDER, WEATHER_RULES } from './weather';
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -60,8 +60,9 @@ function WeatherSummary({ view, onReset }: { view: View; onReset: (() => void) |
   const Icon = WEATHER_ICON[view.key];
   return (
     <section className="ios-card rounded-2xl overflow-hidden" aria-label={view.title} aria-live="polite">
-      <WeatherSky key={view.key} kind={view.key} height={150}>
-        <div className="h-full px-5 py-4 flex flex-col justify-end">
+      <WeatherSky key={view.key} kind={view.key} height={112}>
+        {/* 글자 묶음을 위아래 가운데에 두어 위·아래 여백을 같게 한다 */}
+        <div className="h-full px-5 flex flex-col justify-center">
           <p className="text-xs font-semibold opacity-85 num">{view.title} · {view.caption}</p>
           <div className="flex items-center gap-2.5 mt-1">
             <Icon className="w-10 h-10" weight="bold" />
@@ -79,7 +80,7 @@ function WeatherSummary({ view, onReset }: { view: View; onReset: (() => void) |
         <HelpSection
           heading={<h2 className="text-xs font-bold text-label-primary">날씨를 정한 지표</h2>}
           helpLabel="날씨 판정 기준과 지표 계산 방식 보기"
-          help={<RulesHelp />}
+          help={<RulesHelp inputs={view.inputs} />}
         >
           <div className="mt-3">
             {view.inputs ? <WeatherIndicators inputs={view.inputs} /> : <p className="text-[11px] text-label-tertiary">이 날짜는 지표 기록이 없습니다.</p>}
@@ -90,9 +91,15 @@ function WeatherSummary({ view, onReset }: { view: View; onReset: (() => void) |
   );
 }
 
-function RulesHelp() {
+function RulesHelp({ inputs }: { inputs: WeatherInputs | null }) {
   return (
     <div className="space-y-2.5">
+      {inputs && (
+        <div>
+          <p className="font-bold text-label-primary mb-1">숫자로 보기</p>
+          <IndicatorNumbers inputs={inputs} />
+        </div>
+      )}
       <ul className="space-y-1.5">
         {WEATHER_ORDER.map(k => {
           const Icon = WEATHER_ICON[k];
@@ -122,10 +129,9 @@ function WeatherCalendar({ daily, picked, onPick }: { daily: BtcWeatherResponse[
   const today = kstToday();
   const [ym, setYm] = useState(() => ({ year: +today.slice(0, 4), month: +today.slice(5, 7) }));
   const weeks = monthGrid(ym.year, ym.month);
-  const summary = monthSummary(daily, ym.year, ym.month);
   const go = (delta: number) => setYm(cur => shiftMonth(cur.year, cur.month, delta));
   return (
-    <section className="ios-card rounded-2xl px-3 py-2" aria-label="날짜별 비트코인 날씨">
+    <section className="ios-card rounded-2xl px-3 pt-2 pb-3" aria-label="날짜별 비트코인 날씨">
       <div className="flex items-center justify-between">
         <button type="button" onClick={() => go(-1)} aria-label="이전 달" className="w-11 h-11 flex items-center justify-center text-label-secondary">
           <CaretLeft className="w-4 h-4" weight="bold" />
@@ -161,10 +167,6 @@ function WeatherCalendar({ daily, picked, onPick }: { daily: BtcWeatherResponse[
           );
         })}
       </div>
-      <p className="text-[11px] text-label-secondary mt-2 mb-1 px-1">
-        {summary.length ? summary.map(s => `${WEATHER_META[s.key].name} ${s.days}일`).join(' · ') : '이 달에는 기록된 날씨가 없습니다.'}
-        {summary.length > 0 && <span className="text-label-tertiary"> · 날짜를 누르면 위에서 그날 지표를 봅니다</span>}
-      </p>
     </section>
   );
 }

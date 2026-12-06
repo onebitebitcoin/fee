@@ -101,14 +101,6 @@ export function shiftMonth(year: number, month: number, delta: number): { year: 
   return { year: Math.floor(idx / 12), month: (idx % 12) + 1 };
 }
 
-/** 그 달에 기록된 날씨별 일수. 달력 아래 요약 줄에 쓴다. */
-export function monthSummary(daily: Record<string, WeatherKey>, year: number, month: number): { key: WeatherKey; days: number }[] {
-  const prefix = `${year}-${String(month).padStart(2, '0')}-`;
-  const counts = new Map<WeatherKey, number>();
-  for (const [d, k] of Object.entries(daily)) if (d.startsWith(prefix)) counts.set(k, (counts.get(k) ?? 0) + 1);
-  return WEATHER_ORDER.filter(k => counts.has(k)).map(k => ({ key: k, days: counts.get(k)! }));
-}
-
 // ── 지표 그래프 ─────────────────────────────────────────────────
 
 /** 가격 막대 눈금 끝(±%). 이보다 크게 움직이면 막대 끝에 붙인다. */
