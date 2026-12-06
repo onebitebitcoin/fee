@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BtcStatusResponse } from '../../types';
-import { bottomRange, chartEndYs, chartPaths, priceLevelPos, sliceChart, fmtKstDateTime, fmtShortDate, summaryOf, trendTone, usd, zoneTone } from './btcStatus';
+import { chartEndYs, chartPaths, sliceChart, fmtKstDateTime, fmtShortDate, summaryOf, trendTone, usd, zoneTone } from './btcStatus';
 
 const base = {
   texts: { headline: '약세장 · 가격 수준 매우 쌈 · 추세 하락', phase_label: '약세장', phase: '', valuation: '', trend: '', analogs: '' },
@@ -21,12 +21,11 @@ describe('btcStatus', () => {
     expect(chartPaths([1], [null], 10, 10)).toEqual({ price: '', sma: '' });
   });
 
-  it('과거 바닥 범위와 차트 기간 자르기', () => {
-    expect(bottomRange([-92.7, -71.2, -84.5])).toEqual({ hi: -71.2, lo: -92.7 });
-    expect(bottomRange([])).toBeNull();
-    const chart = { dates: ['a', 'b', 'c', 'd'], closes: [1, 2, 3, 4], sma50: [null, null, 2, 3] };
-    expect(sliceChart(chart, 2)).toEqual({ dates: ['c', 'd'], closes: [3, 4], sma50: [2, 3] });
-    expect(sliceChart(chart, 10).closes).toEqual([1, 2, 3, 4]);
+  it('차트 기간 자르기', () => {
+    const chart = { dates: ['a', 'b', 'c', 'd'], closes: [1, 2, 3, 4], sma50: [null, null, 2, 3], sma200: [null, null, null, 9], sma1400: [null, null, null, null] };
+    expect(sliceChart(chart, 2, 'sma50')).toEqual({ dates: ['c', 'd'], closes: [3, 4], sma: [2, 3] });
+    expect(sliceChart(chart, 2, 'sma200').sma).toEqual([null, 9]);
+    expect(sliceChart(chart, 10, 'sma1400').closes).toEqual([1, 2, 3, 4]);
   });
 
   it('차트 끝 라벨 위치: 멀면 그대로, 가까우면 겹치지 않게 벌린다', () => {
@@ -35,13 +34,6 @@ describe('btcStatus', () => {
     expect(near.sma! < near.price).toBe(true);
     expect(near.price - near.sma!).toBeCloseTo(0.22);
     expect(chartEndYs([1, 2], [null, null]).sma).toBeNull();
-  });
-
-  it('하락률을 최고 종가 기준 가격 수준 위치로 바꾼다', () => {
-    // 오른쪽 끝이 최고 종가: -66% 면 왼쪽부터 34% 까지 채운다
-    expect(priceLevelPos(-66.4)).toBeCloseTo(33.6);
-    expect(priceLevelPos(3)).toBe(100);
-    expect(priceLevelPos(-120)).toBe(0);
   });
 
   it('가격 수준과 추세에 색을 정한다', () => {

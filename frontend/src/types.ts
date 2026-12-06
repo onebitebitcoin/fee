@@ -459,7 +459,7 @@ export interface BtcStatusFacts {
     median_dip_pct?: number; worst_dip_pct?: number;
   };
   /** 추세 미니 차트: 최근 180일 종가와 그날의 50일 평균(앞부분은 null 일 수 있다) */
-  chart: { dates: string[]; closes: number[]; sma50: (number | null)[] };
+  chart: { dates: string[]; closes: number[]; sma50: (number | null)[]; sma200: (number | null)[]; sma1400: (number | null)[] };
 }
 export interface BtcStatusTexts { headline: string; phase_label: string; phase: string; valuation: string; trend: string; analogs: string }
 /** 서버 호스트 타이머가 claude -p 로 쓴 핵심 한 줄. 없거나 24시간 넘게 갱신되지 않으면 null 이고 화면은 템플릿 한 줄을 쓴다. */

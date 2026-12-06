@@ -17,11 +17,6 @@ export function trendTone(state: number): string {
   return 'text-acc-orange';
 }
 
-/** 고점 대비 하락률(-66.4) → 가격 수준 막대 위 위치(0~100). 오른쪽 끝(100)이 최고 종가, 왼쪽 끝(0)이 0원. */
-export function priceLevelPos(drawdownPct: number): number {
-  return Math.max(0, Math.min(100, 100 + drawdownPct));
-}
-
 function kstPart(d: Date, opts: Intl.DateTimeFormatOptions): (type: string) => string {
   const parts = new Intl.DateTimeFormat('en-US', { ...opts, timeZone: 'Asia/Seoul' }).formatToParts(d);
   return (type: string) => parts.find(p => p.type === type)?.value ?? '';
@@ -60,23 +55,20 @@ export function chartPaths(closes: number[], sma: (number | null)[], w: number, 
   };
 }
 
-/** 과거 약세장 바닥들의 범위. 얕은 쪽(hi, 예 -71)과 깊은 쪽(lo, 예 -93). 바닥이 없으면 null. */
-export function bottomRange(drawdowns: number[]): { hi: number; lo: number } | null {
-  if (drawdowns.length === 0) return null;
-  return { hi: Math.max(...drawdowns), lo: Math.min(...drawdowns) };
-}
+type ChartSmaKey = 'sma50' | 'sma200' | 'sma1400';
 
-/** 추세 차트 기간. 서버는 4년치(1460일)를 보낸다. */
-export const CHART_PERIODS = [
-  { label: '6개월', days: 182 },
-  { label: '1년', days: 365 },
-  { label: '4년', days: 1460 },
-] as const;
+/** 추세 차트 기간과 그 기간에 맞는 점선(이동평균). 서버는 4년치(1460일)를 보낸다. */
+export const CHART_PERIODS: readonly { label: string; days: number; sma: ChartSmaKey; smaLabel: string }[] = [
+  { label: '6개월', days: 182, sma: 'sma50', smaLabel: '50일 평균' },
+  { label: '1년', days: 365, sma: 'sma200', smaLabel: '200일 평균' },
+  { label: '4년', days: 1460, sma: 'sma1400', smaLabel: '200주 평균' },
+];
 
-/** 차트 데이터에서 최근 days 일만 잘라 낸다. */
-export function sliceChart(chart: BtcStatusFacts['chart'], days: number): BtcStatusFacts['chart'] {
+/** 차트 데이터에서 최근 days 일만 잘라 내고, 점선은 고른 이동평균을 쓴다. */
+export function sliceChart(chart: BtcStatusFacts['chart'], days: number, sma: ChartSmaKey):
+  { dates: string[]; closes: number[]; sma: (number | null)[] } {
   const from = Math.max(0, chart.closes.length - days);
-  return { dates: chart.dates.slice(from), closes: chart.closes.slice(from), sma50: chart.sma50.slice(from) };
+  return { dates: chart.dates.slice(from), closes: chart.closes.slice(from), sma: chart[sma].slice(from) };
 }
 
 /**

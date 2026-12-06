@@ -158,17 +158,24 @@ def analogs(s: Series) -> dict:
     }
 
 
+# 차트 기간별 점선: 6개월은 50일, 1년은 200일, 4년은 200주(1400일) 이동평균
+CHART_SMA_DAYS = (TREND_SMA_DAYS, 200, 1400)
+
+
 def recent_chart(s: Series, days: int = CHART_DAYS) -> dict:
-    """추세 차트용: 최근 days 일 종가와 그날의 50일 평균(앞 50일이 모자라면 None)."""
+    """추세 차트용: 최근 days 일 종가와 그날의 50일·200일·1400일 평균(앞 기간이 모자라면 None)."""
     start = max(0, len(s.closes) - days)
     prefix = [0.0]
     for c in s.closes:
         prefix.append(prefix[-1] + c)
-    n = TREND_SMA_DAYS
-    smas = [(prefix[i + 1] - prefix[i + 1 - n]) / n if i + 1 >= n else None for i in range(start, len(s.closes))]
+
+    def smas(n: int) -> list[int | None]:
+        return [round((prefix[i + 1] - prefix[i + 1 - n]) / n) if i + 1 >= n else None
+                for i in range(start, len(s.closes))]
+
     return {'dates': [d.isoformat() for d in s.dates[start:]],
             'closes': [round(c) for c in s.closes[start:]],
-            'sma50': [round(v) if v is not None else None for v in smas]}
+            **{f'sma{n}': smas(n) for n in CHART_SMA_DAYS}}
 
 
 def compute_facts(s: Series) -> dict:

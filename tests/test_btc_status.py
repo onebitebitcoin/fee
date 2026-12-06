@@ -90,6 +90,8 @@ def test_recent_chart_pairs_closes_with_sma50():
     assert c['sma50'][-1] == round(sum(_cycle()[-50:]) / 50)
     head = F.recent_chart(_series(_cycle()), days=10_000)
     assert head['sma50'][:49] == [None] * 49 and head['sma50'][49] is not None  # 앞 49일은 평균을 낼 수 없다
+    assert head['sma200'][:199] == [None] * 199 and head['sma200'][199] is not None
+    assert len(head['sma1400']) == len(head['closes'])
 
 
 def test_compute_facts_rejects_short_history():

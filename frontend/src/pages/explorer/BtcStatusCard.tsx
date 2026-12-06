@@ -1,11 +1,11 @@
 // 첫 화면 '지금 비트코인 상황' 한 줄 카드. 평소에는 핵심 한 줄만 보이고, 누르면 그림 지표가 펼쳐진다.
 // 한 줄은 서버 호스트 타이머가 claude -p 로 6시간마다 쓴다(없거나 하루 지나면 서버 템플릿 한 줄).
-// 펼친 영역은 글 대신 그림으로 읽게 한다: 최고 종가 대비 가격 수준 막대, 가격 수준 5칸, 가격과 50일 평균 차트.
+// 펼친 영역은 글 대신 그림으로 읽게 한다: 최고 종가 대비 하락률, 가격 수준 5칸, 가격과 50일 평균 차트.
 import { useEffect, useState } from 'react';
 import { ArrowsLeftRight, CaretDown, TrendDown, TrendUp } from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import type { BtcStatusFacts, BtcStatusResponse } from '../../types';
-import { bottomRange, CHART_PERIODS, chartEndYs, chartPaths, priceLevelPos, fmtShortDate, sliceChart, summaryOf, trendTone, usd, ZONE_LABELS, ZONE_RANGES, zoneTone } from './btcStatus';
+import { CHART_PERIODS, chartEndYs, chartPaths, fmtShortDate, sliceChart, summaryOf, trendTone, usd, ZONE_LABELS, ZONE_RANGES, zoneTone } from './btcStatus';
 
 const REFRESH_MS = 5 * 60 * 1000;
 const ZONE_BG = ['bg-acc-green', 'bg-acc-green', 'bg-label-tertiary', 'bg-acc-orange', 'bg-acc-red'];
@@ -78,34 +78,9 @@ function Label({ name, value, tone = 'text-label-primary', hint }: { name: strin
   );
 }
 
-/** 가격 수준 막대. 오른쪽 끝이 최고 종가이고, 왼쪽부터 지금 가격이 최고 종가의 몇 % 인지만큼 채운다.
- *  점선 구간은 과거 약세장 바닥 범위이고, 그 아래에 연도와 하락률을 적는다. */
+/** 지금 가격이 최고 종가보다 몇 % 아래인지 한 줄로 보여 준다. */
 function Drawdown({ phase }: { phase: BtcStatusFacts['phase'] }) {
-  const band = bottomRange(phase.past_bottoms.map(b => b.drawdown_pct));
-  const level = priceLevelPos(phase.drawdown_pct);
-  const bottoms = [...phase.past_bottoms].sort((x, y) => x.drawdown_pct - y.drawdown_pct);
-  return (
-    <div>
-      <Label name="최고 종가 대비" value={`${phase.drawdown_pct.toFixed(0)}%`} />
-      <div className="relative h-2 rounded-full bg-fill-primary">
-        <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${level}%`, background: 'var(--label-quaternary)' }} />
-        {band && (
-          <span className="absolute -inset-y-1 rounded border border-dashed border-label-secondary"
-            style={{ left: `${priceLevelPos(band.lo)}%`, width: `${priceLevelPos(band.hi) - priceLevelPos(band.lo)}%` }} />
-        )}
-        <span className="absolute top-1/2 w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-acc-red ring-2 ring-sys-card"
-          style={{ left: `${level}%` }} />
-      </div>
-      <div className="flex justify-between mt-1 text-[9px] text-label-quaternary num">
-        <span>0</span><span>최고 종가</span>
-      </div>
-      {band && (
-        <p className="text-[9px] text-label-tertiary num whitespace-nowrap" style={{ paddingLeft: `${priceLevelPos(band.lo)}%` }}>
-          바닥 {bottoms.map(b => `'${b.date.slice(2, 4)} ${b.drawdown_pct.toFixed(0)}%`).join(' · ')}
-        </p>
-      )}
-    </div>
-  );
+  return <Label name="최고 종가 대비" value={`${phase.drawdown_pct.toFixed(0)}%`} />;
 }
 
 /** 가격 수준 5칸. 지금 칸만 색을 채운다. */
@@ -136,13 +111,15 @@ function Valuation({ v }: { v: BtcStatusFacts['valuation'] }) {
 /** 라벨이 차트 위아래 밖(아래 설명 줄)으로 넘치지 않게 12~88% 안에 둔다. */
 const labelTop = (y: number) => Math.min(88, Math.max(12, y * 100));
 
-/** 가격(실선)과 50일 평균(점선). 가격이 점선 위로 올라서면 상승 추세로 바뀐다. 기간은 6개월·1년·4년. */
+/** 가격(실선)과 이동평균(점선). 기간마다 점선이 다르다: 6개월 50일, 1년 200일, 4년 200주 평균.
+ *  위쪽 추세 판정(상승/하락)은 기간과 상관없이 50일 평균 기준이다. */
 function TrendChart({ facts }: { facts: BtcStatusFacts }) {
-  const [days, setDays] = useState<number>(CHART_PERIODS[0].days);
+  const [period, setPeriod] = useState(CHART_PERIODS[0]);
   const W = 300, H = 64;
-  const view = sliceChart(facts.chart, days);
-  const { price, sma } = chartPaths(view.closes, view.sma50, W, H);
-  const ends = chartEndYs(view.closes, view.sma50);
+  const view = sliceChart(facts.chart, period.days, period.sma);
+  const { price, sma } = chartPaths(view.closes, view.sma, W, H);
+  const ends = chartEndYs(view.closes, view.sma);
+  const lastSma = view.sma[view.sma.length - 1];
   const color = facts.trend.state > 0 ? 'rgb(var(--acc-green))' : facts.trend.state < 0 ? 'rgb(var(--acc-red))' : 'rgb(var(--acc-orange))';
   const pct = facts.trend.vs_sma50_pct;
   return (
@@ -150,29 +127,29 @@ function TrendChart({ facts }: { facts: BtcStatusFacts }) {
       <Label name="추세" value={`${facts.trend.label} ${pct > 0 ? '+' : ''}${pct.toFixed(0)}%`} tone={trendTone(facts.trend.state)} />
       <div className="flex gap-1 mb-1">
         {CHART_PERIODS.map(p => (
-          <button key={p.days} onClick={() => setDays(p.days)}
-            className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${days === p.days ? 'bg-fill-primary text-label-primary' : 'text-label-tertiary'}`}>
+          <button key={p.days} onClick={() => setPeriod(p)}
+            className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${period.days === p.days ? 'bg-fill-primary text-label-primary' : 'text-label-tertiary'}`}>
             {p.label}
           </button>
         ))}
       </div>
       <div className="flex gap-1.5">
-        <svg viewBox={`0 0 ${W} ${H}`} className="flex-1 min-w-0 h-16" preserveAspectRatio="none" role="img" aria-label="가격과 50일 평균">
+        <svg viewBox={`0 0 ${W} ${H}`} className="flex-1 min-w-0 h-16" preserveAspectRatio="none" role="img" aria-label={`가격과 ${period.smaLabel}`}>
           <path d={sma} fill="none" stroke="var(--label-tertiary)" strokeWidth="1.5" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
           <path d={price} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         </svg>
-        {/* 선 끝 값: 지금 가격과 추세선(50일 평균)을 나란히 비교하게 한다 */}
+        {/* 선 끝 값: 지금 가격과 점선(고른 기간의 이동평균)을 나란히 비교하게 한다 */}
         <div className="relative w-14 h-16 flex-shrink-0 text-[10px] num font-semibold">
           <span className="absolute left-0 -translate-y-1/2 whitespace-nowrap" style={{ top: `${labelTop(ends.price)}%`, color }}>{usd(facts.price)}</span>
-          {ends.sma !== null && (
+          {ends.sma !== null && lastSma != null && (
             <span className="absolute left-0 -translate-y-1/2 whitespace-nowrap text-label-tertiary" style={{ top: `${labelTop(ends.sma)}%` }}>
-              {usd(facts.trend.sma50)}
+              {usd(lastSma)}
             </span>
           )}
         </div>
       </div>
       <div className="flex justify-between text-[9px] text-label-quaternary num">
-        <span>{view.dates[0] ? fmtShortDate(view.dates[0]) : ''}부터</span><span>실선 가격 · 점선 추세선(50일 평균)</span>
+        <span>{view.dates[0] ? fmtShortDate(view.dates[0]) : ''}부터</span><span>실선 가격 · 점선 {period.smaLabel}</span>
       </div>
     </div>
   );
