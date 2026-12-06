@@ -102,7 +102,9 @@ def reason_text(chg_24h: float, trend_state: int, neg_pct: float | None, volume_
 # ── 입력 모으기 ────────────────────────────────────────────────
 
 def fetch_json(url: str) -> dict:
-    with urllib.request.urlopen(url, timeout=30) as resp:
+    # 기본 Python-urllib User-Agent 는 Cloudflare 가 403 으로 막는다
+    req = urllib.request.Request(url, headers={'User-Agent': 'fee-btc-weather/1.0'})
+    with urllib.request.urlopen(req, timeout=30) as resp:
         return json.loads(resp.read().decode('utf-8'))
 
 
