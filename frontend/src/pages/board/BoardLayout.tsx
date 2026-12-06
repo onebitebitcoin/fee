@@ -14,7 +14,7 @@ export function BoardLayout({ title, onBack, right, children }: BoardLayoutProps
   const navigate = useNavigate();
   return (
     <div className="min-h-screen">
-      <header className="glass-header sticky top-0 z-10">
+      <header className="glass-header sticky top-0 z-30">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <button

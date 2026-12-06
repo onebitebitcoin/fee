@@ -1,4 +1,4 @@
-// 비트코인 기상도 페이지(/weather). 위쪽은 하늘과 날씨를 정한 지표 그래프, 아래쪽은 날짜별 날씨 달력.
+// 비트코인 기상도 페이지(/weather). 위쪽은 하늘과 날씨를 정한 지표 그래프, 아래쪽은 날짜별 날씨 달력(올해 12달 / 월별).
 // 달력 날짜를 누르면 위쪽 하늘과 그래프가 그날(가장 궂었던 시각) 것으로 바뀌고, '지금 날씨 보기'로 돌아온다.
 // 판정 기준과 그래프 계산 방식은 물음표 버튼을 눌러야 펼쳐진다.
 import { useState } from 'react';
@@ -125,27 +125,92 @@ function RulesHelp({ inputs }: { inputs: WeatherInputs | null }) {
   );
 }
 
+type CalendarMode = 'year' | 'month';
+
+/** 날짜별 날씨 달력. '올해'는 1~12월 작은 달력 12개, '월별'은 한 달 큰 달력. 날짜를 누르면 위쪽 영역이 그날 것으로 바뀐다. */
 function WeatherCalendar({ daily, picked, onPick }: { daily: BtcWeatherResponse['daily']; picked: string | null; onPick: (date: string) => void }) {
   const today = kstToday();
+  const [mode, setMode] = useState<CalendarMode>('year');
   const [ym, setYm] = useState(() => ({ year: +today.slice(0, 4), month: +today.slice(5, 7) }));
-  const weeks = monthGrid(ym.year, ym.month);
-  const go = (delta: number) => setYm(cur => shiftMonth(cur.year, cur.month, delta));
+  const go = (delta: number) => setYm(cur => (mode === 'year' ? { ...cur, year: cur.year + delta } : shiftMonth(cur.year, cur.month, delta)));
+  const openMonth = (month: number) => { setYm(cur => ({ ...cur, month })); setMode('month'); };
   return (
     <section className="ios-card rounded-2xl px-3 pt-2 pb-3" aria-label="날짜별 비트코인 날씨">
       <div className="flex items-center justify-between">
-        <button type="button" onClick={() => go(-1)} aria-label="이전 달" className="w-11 h-11 flex items-center justify-center text-label-secondary">
+        <button type="button" onClick={() => go(-1)} aria-label={mode === 'year' ? '이전 해' : '이전 달'} className="w-11 h-11 flex items-center justify-center text-label-secondary">
           <CaretLeft className="w-4 h-4" weight="bold" />
         </button>
-        <h2 className="text-sm font-bold text-label-primary num">{ym.year}년 {ym.month}월</h2>
-        <button type="button" onClick={() => go(1)} aria-label="다음 달" className="w-11 h-11 flex items-center justify-center text-label-secondary">
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-bold text-label-primary num">{ym.year}년{mode === 'month' && ` ${ym.month}월`}</h2>
+          <div className="seg-ctrl grid grid-cols-2 text-[11px]" role="group" aria-label="달력 보기 방식">
+            {(['year', 'month'] as const).map(m => (
+              <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m}
+                className={`px-2.5 py-1 rounded-[7px] font-semibold ${mode === m ? 'bg-sys-card text-label-primary shadow-card' : 'text-label-tertiary'}`}>
+                {m === 'year' ? '올해' : '월별'}
+              </button>
+            ))}
+          </div>
+        </div>
+        <button type="button" onClick={() => go(1)} aria-label={mode === 'year' ? '다음 해' : '다음 달'} className="w-11 h-11 flex items-center justify-center text-label-secondary">
           <CaretRight className="w-4 h-4" weight="bold" />
         </button>
       </div>
+      {mode === 'year'
+        ? <YearView year={ym.year} daily={daily} picked={picked} onPick={onPick} onOpenMonth={openMonth} today={today} />
+        : <MonthView year={ym.year} month={ym.month} daily={daily} picked={picked} onPick={onPick} today={today} />}
+    </section>
+  );
+}
+
+interface DayGridProps { daily: BtcWeatherResponse['daily']; picked: string | null; onPick: (date: string) => void; today: string }
+
+/** 1~12월 작은 달력. 칸 색이 그날 날씨이고, 달 이름을 누르면 그 달 큰 달력으로 간다. */
+function YearView({ year, onOpenMonth, ...grid }: DayGridProps & { year: number; onOpenMonth: (month: number) => void }) {
+  return (
+    <>
+      <div className="grid grid-cols-3 sm:grid-cols-4 gap-x-3 gap-y-3 mt-1 px-1">
+        {Array.from({ length: 12 }, (_, i) => i + 1).map(month => (
+          <div key={month}>
+            <button type="button" onClick={() => onOpenMonth(month)} className="text-[11px] font-bold text-label-secondary mb-1 num hover:text-label-primary">
+              {month}월
+            </button>
+            <div className="grid grid-cols-7 gap-[2px]">
+              {monthGrid(year, month).flat().map(cell => {
+                const key = cell.inMonth ? grid.daily[cell.date] : undefined;
+                const ring = cell.date === grid.today ? 'ring-1 ring-acc-brand' : grid.picked === cell.date ? 'ring-1 ring-label-primary' : '';
+                if (!key) {
+                  return <span key={cell.date} className={`aspect-square rounded-[2px] ${cell.inMonth ? 'bg-fill-primary' : ''} ${ring}`} />;
+                }
+                return (
+                  <button key={cell.date} type="button" onClick={() => grid.onPick(cell.date)} aria-pressed={grid.picked === cell.date}
+                    aria-label={`${cell.date} ${WEATHER_META[key].name}`} title={`${cell.date} ${WEATHER_META[key].name}`}
+                    className={`aspect-square rounded-[2px] ${ring}`} style={{ backgroundColor: WEATHER_META[key].swatch }} />
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+      <ul className="flex flex-wrap gap-x-3 gap-y-1 mt-3 px-1 text-[10px] text-label-secondary" aria-label="색 설명">
+        {WEATHER_ORDER.map(k => (
+          <li key={k} className="flex items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-[2px]" style={{ backgroundColor: WEATHER_META[k].swatch }} />{WEATHER_META[k].name}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function MonthView({ year, month, ...grid }: DayGridProps & { year: number; month: number }) {
+  const { daily, picked, onPick, today } = grid;
+  return (
+    <>
       <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-label-tertiary mb-1">
         {DOW.map(d => <span key={d}>{d}</span>)}
       </div>
       <div className="grid grid-cols-7 gap-1">
-        {weeks.flat().map(cell => {
+        {monthGrid(year, month).flat().map(cell => {
           const key = cell.inMonth ? daily[cell.date] : undefined;
           const Icon = key ? WEATHER_ICON[key] : null;
           const base = `aspect-square sm:aspect-[4/3] rounded-xl flex flex-col items-center justify-center gap-0.5 ${cell.inMonth ? '' : 'opacity-0'} ${cell.date === today ? 'ring-2 ring-acc-brand' : ''}`;
@@ -161,12 +226,12 @@ function WeatherCalendar({ daily, picked, onPick }: { daily: BtcWeatherResponse[
             <button key={cell.date} type="button" onClick={() => onPick(cell.date)} aria-pressed={picked === cell.date}
               aria-label={`${cell.date} ${WEATHER_META[key].name}, 위에서 그날 지표 보기`}
               className={`${base} ${picked === cell.date ? 'outline outline-2 outline-offset-1 outline-label-primary' : ''}`}
-              style={{ backgroundColor: WEATHER_META[key].sky, color: WEATHER_META[key].ink }}>
+              style={{ backgroundColor: WEATHER_META[key].swatch, color: WEATHER_META[key].ink }}>
               {inner}
             </button>
           );
         })}
       </div>
-    </section>
+    </>
   );
 }

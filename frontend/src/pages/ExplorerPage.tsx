@@ -53,7 +53,7 @@ function ExplorerShell() {
     <div className="min-h-[100dvh] bg-sys-bg flex flex-col">
 
       {/* Header */}
-      <header className="glass-header sticky top-0 z-20">
+      <header className="glass-header sticky top-0 z-30">
         <div className="max-w-xl mx-auto px-5 h-12 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <img src="/favicon.svg" alt="" className="w-5 h-5" />
@@ -79,7 +79,7 @@ function ExplorerShell() {
       </header>
 
       {/* Main */}
-      <div className="flex-1 max-w-xl mx-auto w-full px-4 py-6">
+      <div className="flex-1 max-w-xl mx-auto w-full px-4 pt-4 pb-6">
         <StepTimeline />
         <AnimatePresence mode="wait" custom={dir}>
           <StepFrame key={phase} phase={phase} dir={dir} />

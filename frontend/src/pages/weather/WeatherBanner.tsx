@@ -37,19 +37,18 @@ export function WeatherBanner() {
   }
   const Icon = WEATHER_ICON[data.key];
   return (
-    <Link to="/weather" className="block rounded-2xl overflow-hidden shadow-sm" aria-label={`비트코인 기상도 ${data.name}, 자세히 보기`}>
+    <Link to="/weather" className="block ios-card rounded-2xl overflow-hidden" aria-label={`비트코인 기상도 ${data.name}, 자세히 보기`}>
       <WeatherSky kind={data.key} height={112}>
-        <div className="h-full px-4 py-3 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-[11px] font-semibold opacity-85">
+        {/* 기상도 페이지 상단과 같은 모양: 글자 묶음을 위아래 가운데에 두어 위·아래 여백을 같게 한다 */}
+        <div className="h-full px-5 flex flex-col justify-center">
+          <div className="flex items-center justify-between text-xs font-semibold opacity-85">
             <span>오늘의 비트코인 기상도</span>
             <span className="flex items-center gap-0.5">자세히 보기<CaretRight className="w-3 h-3" weight="bold" /></span>
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <Icon className="w-8 h-8" weight="bold" />
-              <span className="text-[28px] font-black tracking-tight leading-none">{data.name}</span>
-              {data.stale && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-black/25 text-white">갱신 지연</span>}
-            </div>
+          <div className="flex items-center gap-2.5 mt-1">
+            <Icon className="w-10 h-10" weight="bold" />
+            <span className="text-[40px] font-black tracking-tight leading-none">{data.name}</span>
+            {data.stale && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-black/25 text-white">갱신 지연</span>}
           </div>
         </div>
       </WeatherSky>

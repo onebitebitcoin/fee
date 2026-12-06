@@ -18,6 +18,7 @@ export function isActive(to: string, pathname: string): boolean {
   return to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`);
 }
 
+// 메뉴 패널은 헤더(z-30) 쌓임 맥락 안에 그려지므로, 헤더가 본문 z-10 요소(기상도 하늘 글자 등)보다 위에 있어야 가려지지 않는다
 // 석 줄 버튼은 누르는 영역(44px)을 지키되 -my-2 로 헤더 높이를 늘리지 않는다
 export function AppMenu() {
   const { pathname } = useLocation();

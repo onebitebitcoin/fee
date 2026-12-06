@@ -7,6 +7,8 @@ export interface WeatherMeta {
   sky: string;
   /** 하늘 위 글자색. 어두운 하늘(뇌우·폭풍)은 밝은 글자 */
   ink: string;
+  /** 달력 칸·색 설명에 쓰는 색. 작은 칸에서도 맑음과 구름 조금이 갈리도록 맑음은 노랑으로 둔다 */
+  swatch: string;
   sun: boolean;
   sparkles: number;
   clouds: number;
@@ -23,12 +25,12 @@ export interface WeatherMeta {
 export const WEATHER_ORDER: WeatherKey[] = ['clear', 'partly', 'cloudy', 'rain', 'thunder', 'storm'];
 
 export const WEATHER_META: Record<WeatherKey, WeatherMeta> = {
-  clear:   { name: '맑음', sky: '#A9D3EE', ink: '#1A0A02', sun: true, sparkles: 14, clouds: 0, cloudColor: '#FFFFFF', drops: 0, tilt: 0, winds: 0, flash: null, fast: false },
-  partly:  { name: '구름 조금', sky: '#BBD3E3', ink: '#1A0A02', sun: true, sparkles: 0, clouds: 3, cloudColor: '#FFFFFF', drops: 0, tilt: 0, winds: 0, flash: null, fast: false },
-  cloudy:  { name: '흐림', sky: '#BDB9B0', ink: '#1A0A02', sun: false, sparkles: 0, clouds: 6, cloudColor: '#E8E4DC', drops: 0, tilt: 0, winds: 0, flash: null, fast: false },
-  rain:    { name: '비', sky: '#97A2AD', ink: '#1A0A02', sun: false, sparkles: 0, clouds: 6, cloudColor: '#CDD1D6', drops: 40, tilt: 4, winds: 0, flash: null, fast: false },
-  thunder: { name: '뇌우', sky: '#5F6573', ink: '#F5F0E8', sun: false, sparkles: 0, clouds: 7, cloudColor: '#8C919B', drops: 55, tilt: 6, winds: 0, flash: '5.5s', fast: false },
-  storm:   { name: '폭풍', sky: '#3E434E', ink: '#F5F0E8', sun: false, sparkles: 0, clouds: 8, cloudColor: '#6B707A', drops: 80, tilt: 18, winds: 9, flash: '3.6s', fast: true },
+  clear:   { name: '맑음', sky: '#A9D3EE', ink: '#1A0A02', swatch: '#F2C94C', sun: true, sparkles: 14, clouds: 0, cloudColor: '#FFFFFF', drops: 0, tilt: 0, winds: 0, flash: null, fast: false },
+  partly:  { name: '구름 조금', sky: '#BBD3E3', ink: '#1A0A02', swatch: '#A9CFEA', sun: true, sparkles: 0, clouds: 3, cloudColor: '#FFFFFF', drops: 0, tilt: 0, winds: 0, flash: null, fast: false },
+  cloudy:  { name: '흐림', sky: '#BDB9B0', ink: '#1A0A02', swatch: '#C4BFB5', sun: false, sparkles: 0, clouds: 6, cloudColor: '#E8E4DC', drops: 0, tilt: 0, winds: 0, flash: null, fast: false },
+  rain:    { name: '비', sky: '#97A2AD', ink: '#1A0A02', swatch: '#8C98A5', sun: false, sparkles: 0, clouds: 6, cloudColor: '#CDD1D6', drops: 40, tilt: 4, winds: 0, flash: null, fast: false },
+  thunder: { name: '뇌우', sky: '#5F6573', ink: '#F5F0E8', swatch: '#5F6573', sun: false, sparkles: 0, clouds: 7, cloudColor: '#8C919B', drops: 55, tilt: 6, winds: 0, flash: '5.5s', fast: false },
+  storm:   { name: '폭풍', sky: '#3E434E', ink: '#F5F0E8', swatch: '#3A3F4A', sun: false, sparkles: 0, clouds: 8, cloudColor: '#6B707A', drops: 80, tilt: 18, winds: 9, flash: '3.6s', fast: true },
 };
 
 /** 판정 기준. scripts/btc_weather.py 의 raw_level·next_state 와 같은 내용을 사람이 읽는 말로 적는다.

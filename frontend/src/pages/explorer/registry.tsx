@@ -23,7 +23,7 @@ export interface StepEntry {
 }
 
 export const STEP_REGISTRY: Record<Phase, StepEntry> = {
-  input:              { Component: InputStep,            className: 'space-y-3 pt-1' },
+  input:              { Component: InputStep,            className: 'space-y-3' },
   amount:             { Component: AmountStep,           className: 'space-y-4 pt-2' },
   recommendation:     { Component: RecommendationStep,   className: 'space-y-4 pt-2' },
   domestic:           { Component: DomesticStep,         className: 'space-y-4 pt-2' },
