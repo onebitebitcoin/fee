@@ -1,4 +1,4 @@
-// 비트코인 기상도 페이지(/weather). 위쪽은 하늘과 날씨를 정한 지표 그래프, 아래쪽은 날짜별 날씨 달력(올해 12달 / 월별).
+// 비트코인 기상도 페이지(/weather). 위쪽은 하늘과 날씨를 정한 지표 그래프, 아래쪽은 날짜별 날씨 달력(월별 — 기본 / 올해 12달).
 // 달력 날짜를 누르면 위쪽 하늘과 그래프가 그날(가장 궂었던 시각) 것으로 바뀌고, '지금 날씨 보기'로 돌아온다.
 // 판정 기준과 그래프 계산 방식은 물음표 버튼을 눌러야 펼쳐진다.
 import { useState } from 'react';
@@ -127,10 +127,10 @@ function RulesHelp({ inputs }: { inputs: WeatherInputs | null }) {
 
 type CalendarMode = 'year' | 'month';
 
-/** 날짜별 날씨 달력. '올해'는 1~12월 작은 달력 12개, '월별'은 한 달 큰 달력. 날짜를 누르면 위쪽 영역이 그날 것으로 바뀐다. */
+/** 날짜별 날씨 달력. '월별'(기본)은 한 달 큰 달력, '올해'는 1~12월 작은 달력 12개. 날짜를 누르면 위쪽 영역이 그날 것으로 바뀐다. */
 function WeatherCalendar({ daily, picked, onPick }: { daily: BtcWeatherResponse['daily']; picked: string | null; onPick: (date: string) => void }) {
   const today = kstToday();
-  const [mode, setMode] = useState<CalendarMode>('year');
+  const [mode, setMode] = useState<CalendarMode>('month');
   const [ym, setYm] = useState(() => ({ year: +today.slice(0, 4), month: +today.slice(5, 7) }));
   const go = (delta: number) => setYm(cur => (mode === 'year' ? { ...cur, year: cur.year + delta } : shiftMonth(cur.year, cur.month, delta)));
   const openMonth = (month: number) => { setYm(cur => ({ ...cur, month })); setMode('month'); };
@@ -143,7 +143,7 @@ function WeatherCalendar({ daily, picked, onPick }: { daily: BtcWeatherResponse[
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-bold text-label-primary num">{ym.year}년{mode === 'month' && ` ${ym.month}월`}</h2>
           <div className="seg-ctrl grid grid-cols-2 text-[11px]" role="group" aria-label="달력 보기 방식">
-            {(['year', 'month'] as const).map(m => (
+            {(['month', 'year'] as const).map(m => (
               <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m}
                 className={`px-2.5 py-1 rounded-[7px] font-semibold ${mode === m ? 'bg-sys-card text-label-primary shadow-card' : 'text-label-tertiary'}`}>
                 {m === 'year' ? '올해' : '월별'}
