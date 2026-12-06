@@ -4,8 +4,9 @@
 입력(모두 최근 24시간):
 1. 가격: 운영 API /api/v1/market/btc-24h 의 24시간 변화율과 마지막 1시간 변화율, /btc-status 의 50일 추세.
 2. 뉴스: my-news DB(xfeed.db, 읽기 전용)에서 비트코인 관심 기사·트윗 중 부정 비율 = 부정 ÷ (부정 + 긍정).
-3. 커뮤니티: Mac 의 my-cafe 가 4시간마다 푸시하는 cafe_activity.json 의 최근 24시간 글 수 ÷ 7일 하루 평균.
-   8시간 넘게 갱신되지 않았으면 커뮤니티 항목은 빼고 판정한다.
+3. 커뮤니티: Mac 의 my-cafe 가 4시간마다 푸시하는 cafe_activity.json 의 최근 24시간 글 수 ÷ 7일 하루 평균과
+   LLM 으로 분류한 글 분위기(부정 비율). 8시간 넘게 갱신되지 않았으면 커뮤니티 항목은 빼고 판정한다.
+판정에 쓰는 '부정 비율'은 뉴스와 커뮤니티 부정 비율의 평균이다(한쪽만 있으면 그쪽 값).
 
 판정은 날씨 6단계(맑음~폭풍)다. 날씨가 시간마다 들쭉날쭉하지 않도록
 같은 판정이 두 번 연속 나와야 한 단계씩 움직인다. 1시간 -5% 이하 또는 24시간 -10% 이하 급락은 바로 반영한다.
@@ -90,10 +91,16 @@ def next_state(prev: dict | None, raw: int, now: datetime, emergency: bool) -> d
     return {'level': level, 'pending': target, 'severe_since': severe_since}
 
 
+def combined_negative(news_pct: float | None, community_pct: float | None) -> float | None:
+    """판정에 쓰는 부정 비율: 뉴스와 커뮤니티 부정 비율을 같은 비중으로 평균한다. 둘 다 없으면 None."""
+    vals = [v for v in (news_pct, community_pct) if v is not None]
+    return sum(vals) / len(vals) if vals else None
+
+
 def reason_text(chg_24h: float, trend_state: int, neg_pct: float | None, volume_ratio: float | None) -> str:
     parts = [f"24시간 {chg_24h:+.1f}%", {1: '상승 추세', -1: '하락 추세'}.get(trend_state, '추세 혼조')]
     if neg_pct is not None:
-        parts.append(f"부정 기사 {neg_pct:.0f}%")
+        parts.append(f"부정 비율 {neg_pct:.0f}%")
     if volume_ratio is not None and volume_ratio >= 1.3:
         parts.append(f"커뮤니티 글 평소 {volume_ratio:.1f}배")
     return ' · '.join(parts)
@@ -251,9 +258,18 @@ def snapshot(key: str, at: str | None, chg_24h: float, trend: int, neg_pct: floa
             **(extra_inputs or {})}
 
 
+def mood_fields(community_neg_pct: float | None, combined_pct: float | None) -> dict:
+    return {'community_negative_pct': None if community_neg_pct is None else round(community_neg_pct, 1),
+            'negative_pct': None if combined_pct is None else round(combined_pct, 1)}
+
+
 def build(prev: dict | None, now: datetime, chg_24h: float, chg_1h: float, trend: int,
-          neg_pct: float | None, volume_ratio: float | None, extra_inputs: dict | None = None) -> dict:
-    """extra_inputs: 화면 그래프용 원값(뉴스 감성별 개수, 커뮤니티 글 수·평균). 판정에는 쓰지 않는다."""
+          neg_pct: float | None, volume_ratio: float | None, extra_inputs: dict | None = None,
+          community_neg_pct: float | None = None) -> dict:
+    """neg_pct 는 뉴스 부정 비율, community_neg_pct 는 커뮤니티 부정 비율. 판정은 둘의 평균(combined_negative)으로 한다.
+    extra_inputs: 화면 그래프용 원값(뉴스 감성별 개수, 커뮤니티 글 수·평균·분위기 개수)."""
+    news_neg = neg_pct
+    neg_pct = combined_negative(news_neg, community_neg_pct)
     raw = raw_level(chg_24h, trend, neg_pct, volume_ratio)
     emergency = chg_1h <= -5 or chg_24h <= -10
     state = next_state(prev.get('state') if prev else None, raw, now, emergency)
@@ -265,14 +281,15 @@ def build(prev: dict | None, now: datetime, chg_24h: float, chg_1h: float, trend
     day = now.astimezone(KST).date().isoformat()
     daily = merge_daily((prev or {}).get('daily') or {}, day, key)
     detail = merge_detail((prev or {}).get('daily_detail') or {}, day,
-                          snapshot(key, now.isoformat(), chg_24h, trend, neg_pct, volume_ratio, extra_inputs))
+                          snapshot(key, now.isoformat(), chg_24h, trend, news_neg, volume_ratio,
+                                   {**(extra_inputs or {}), **mood_fields(community_neg_pct, neg_pct)}))
     return {
         'generated_at': now.isoformat(), 'key': key, 'name': name,
         'reason': reason_text(chg_24h, trend, neg_pct, volume_ratio),
         'inputs': {'change_24h_pct': round(chg_24h, 2), 'change_1h_pct': round(chg_1h, 2), 'trend_state': trend,
-                   'news_negative_pct': None if neg_pct is None else round(neg_pct, 1),
+                   'news_negative_pct': None if news_neg is None else round(news_neg, 1),
                    'community_volume_ratio': None if volume_ratio is None else round(volume_ratio, 2),
-                   **(extra_inputs or {})},
+                   **(extra_inputs or {}), **mood_fields(community_neg_pct, neg_pct)},
         'state': state, 'history': history, 'daily': daily, 'daily_detail': detail,
     }
 
@@ -295,9 +312,11 @@ def run_backfill(days: int) -> int:
                 for i, d in enumerate(ordered) if i >= 6}
     filled = backfill_daily(chart, {d: counts_by_day[d] for d in ordered[6:]}, news_avg)
     keep = lambda d: dict(sorted(d.items())[-DAILY_KEEP:])  # noqa: E731
-    hourly_days = set(prev.get('daily_detail') or {})  # 매시간 판정으로 남은 날짜는 덮어쓰지 않는다
-    daily = keep({**{d: v['key'] for d, v in filled.items()}, **(prev.get('daily') or {})})
-    detail = keep({**{d: v for d, v in filled.items() if d not in hourly_days}, **(prev.get('daily_detail') or {})})
+    prev_detail = prev.get('daily_detail') or {}
+    hourly_days = {d for d, v in prev_detail.items() if v.get('at')}  # 매시간 판정으로 남은 날짜는 덮어쓰지 않는다
+    fresh = {d: v for d, v in filled.items() if d not in hourly_days}
+    daily = keep({**(prev.get('daily') or {}), **{d: v['key'] for d, v in fresh.items()}})
+    detail = keep({**prev_detail, **fresh})
     write_atomic(OUT_PATH, {**prev, 'daily': daily, 'daily_detail': detail})
     log.info('backfill %d일: %s', len(filled), {d: v['key'] for d, v in filled.items()})
     return 0
@@ -333,8 +352,10 @@ def main() -> int:
     volume_ratio = None if totals is None else totals[0] / totals[1]
     if totals is not None:
         extra.update({'community_last_24h': totals[0], 'community_avg_7d': round(totals[1], 1)})
-    extra.update(cafe_sentiment(activity, now))  # 화면 그래프용. 판정에는 아직 쓰지 않는다
-    out = build(load_json(OUT_PATH), now, chg_24h, chg_1h, trend, neg_pct, volume_ratio, extra)
+    mood = cafe_sentiment(activity, now)
+    extra.update(mood)
+    community_neg = negative_pct({k: mood.get(f'community_{k}_count', 0) for k in ('negative', 'positive', 'neutral')})
+    out = build(load_json(OUT_PATH), now, chg_24h, chg_1h, trend, neg_pct, volume_ratio, extra, community_neg)
     write_atomic(OUT_PATH, out)
     log.info('기상도 %s (%s) 저장', out['name'], out['reason'])
     return 0

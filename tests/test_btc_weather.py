@@ -44,7 +44,7 @@ def test_crash_jumps_immediately_and_long_thunder_becomes_storm():
 def test_build_writes_reason_history_and_worst_weather_of_the_day():
     out = wx.build(None, NOW, -14.8, -0.4, -1, 54.0, 2.1)
     assert (out['key'], out['name']) == ('thunder', '뇌우')
-    assert out['reason'] == '24시간 -14.8% · 하락 추세 · 부정 기사 54% · 커뮤니티 글 평소 2.1배'
+    assert out['reason'] == '24시간 -14.8% · 하락 추세 · 부정 비율 54% · 커뮤니티 글 평소 2.1배'
     assert out['daily'] == {'2026-12-06': 'thunder'}
     calmer = {**out, 'state': {'level': wx.RAIN, 'pending': wx.RAIN, 'severe_since': None}}
     again = wx.build(calmer, NOW + timedelta(hours=1), -4.0, 0.1, -1, 40.0, None)
@@ -128,3 +128,16 @@ def test_backfill_adds_news_activity_when_average_known():
     chart = {'dates': ['d0', 'd1'], 'closes': [100, 101], 'sma50': [None, None]}
     out = wx.backfill_daily(chart, {'d1': {'negative': 30, 'positive': 70, 'neutral': 50}}, {'d1': 100.0})
     assert out['d1']['news_total_24h'] == 150 and out['d1']['news_activity_ratio'] == 1.5
+
+
+def test_community_mood_counts_equally_with_news_in_judgment():
+    assert wx.combined_negative(40.0, 60.0) == 50.0
+    assert wx.combined_negative(None, 60.0) == 60.0 and wx.combined_negative(None, None) is None
+    # 뉴스 부정 40%만이면 흐림이지만, 커뮤니티 부정 60% 를 더하면 평균 50% 로 비
+    calm = wx.build(None, NOW, -1.0, 0.0, -1, 40.0, 1.0)
+    moody = wx.build(None, NOW, -1.0, 0.0, -1, 40.0, 1.0, None, 60.0)
+    assert calm['key'] == 'cloudy' and moody['key'] == 'rain'
+    assert moody['inputs']['news_negative_pct'] == 40.0
+    assert moody['inputs']['community_negative_pct'] == 60.0 and moody['inputs']['negative_pct'] == 50.0
+    assert moody['daily_detail']['2026-12-06']['negative_pct'] == 50.0
+    assert moody['history'][-1]['neg'] == 50.0

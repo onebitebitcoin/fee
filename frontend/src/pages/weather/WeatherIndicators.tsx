@@ -76,8 +76,15 @@ function MoodBar({ label, pos, neg, neutral, ratio, unit, total, avg, missing }:
 
 export function WeatherIndicators({ inputs }: { inputs: WeatherInputs }) {
   const chg = inputs.change_24h_pct;
+  const neg = inputs.negative_pct ?? inputs.news_negative_pct;
   return (
     <div className="space-y-4">
+      {neg != null && (
+        <p className="flex items-baseline justify-between rounded-lg bg-fill-tertiary px-2.5 py-1.5 text-[11px] text-label-secondary">
+          <span>판정에 쓴 부정 비율 <span className="text-label-tertiary">(뉴스·커뮤니티 평균)</span></span>
+          <span className={`text-[13px] font-bold num ${negTone(neg)}`}>{neg.toFixed(0)}%</span>
+        </p>
+      )}
       <MoodBar label="뉴스 분위기 · 활성도" pos={inputs.news_positive_count} neg={inputs.news_negative_count}
         neutral={inputs.news_neutral_count} ratio={inputs.news_activity_ratio} unit="기사"
         total={inputs.news_total_24h} avg={inputs.news_avg_7d} missing="뉴스 자료 없음" />

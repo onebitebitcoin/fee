@@ -31,13 +31,14 @@ export const WEATHER_META: Record<WeatherKey, WeatherMeta> = {
   storm:   { name: '폭풍', sky: '#3E434E', ink: '#F5F0E8', sun: false, sparkles: 0, clouds: 8, cloudColor: '#6B707A', drops: 80, tilt: 18, winds: 9, flash: '3.6s', fast: true },
 };
 
-/** 판정 기준. scripts/btc_weather.py 의 raw_level·next_state 와 같은 내용을 사람이 읽는 말로 적는다. */
+/** 판정 기준. scripts/btc_weather.py 의 raw_level·next_state 와 같은 내용을 사람이 읽는 말로 적는다.
+ *  부정 비율 = 뉴스와 커뮤니티 부정 비율의 평균(combined_negative). */
 export const WEATHER_RULES: Record<WeatherKey, string> = {
-  clear: '상승 추세이고 부정 기사 30% 미만, 또는 24시간 +5% 넘게 반등',
-  partly: '상승 또는 혼조 추세, 부정 기사 40% 미만',
+  clear: '상승 추세이고 부정 비율 30% 미만, 또는 24시간 +5% 넘게 반등',
+  partly: '상승 또는 혼조 추세, 부정 비율 40% 미만',
   cloudy: '하락 추세지만 24시간 변동이 -3%보다 작음',
-  rain: '24시간 -3% ~ -7%, 또는 부정 기사 45% 이상',
-  thunder: '24시간 -7% 넘게 하락, 또는 부정 기사 50% 이상이면서 커뮤니티 글이 평소 2배 이상',
+  rain: '24시간 -3% ~ -7%, 또는 부정 비율 45% 이상',
+  thunder: '24시간 -7% 넘게 하락, 또는 부정 비율 50% 이상이면서 커뮤니티 글이 평소 2배 이상',
   storm: '뇌우 조건이 24시간 넘게 이어짐',
 };
 

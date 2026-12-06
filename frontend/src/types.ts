@@ -501,6 +501,8 @@ export interface WeatherInputs {
   news_total_24h?: number; news_avg_7d?: number; news_activity_ratio?: number | null;
   /** my-cafe 가 LLM 으로 분류한 최근 24시간 카페 글 분위기 */
   community_negative_count?: number; community_positive_count?: number; community_neutral_count?: number;
+  /** 판정에 쓴 부정 비율 = 뉴스·커뮤니티 부정 비율 평균(한쪽만 있으면 그 값) */
+  negative_pct?: number | null; community_negative_pct?: number | null;
 }
 export interface WeatherDayDetail extends WeatherInputs {
   key: WeatherKey;
