@@ -79,13 +79,13 @@ function ExplorerShell() {
       </header>
 
       {/* Main */}
-      <div className="flex-1 max-w-xl mx-auto w-full px-4 pt-4 pb-6">
+      <div className="flex-1 max-w-xl mx-auto w-full px-4 pt-4 pb-1">
         <StepTimeline />
         <AnimatePresence mode="wait" custom={dir}>
           <StepFrame key={phase} phase={phase} dir={dir} />
         </AnimatePresence>
       </div>
-      <footer className="pb-6 pt-2 text-center">
+      <footer className="pb-6 text-center">
         <span className="text-[10px] text-label-tertiary">v{__APP_VERSION__}</span>
       </footer>
     </div>
