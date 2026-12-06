@@ -1,0 +1,16 @@
+# 비트코인 기상도 판정(가격·뉴스·커뮤니티) — 서버 사용자 유닛. 설치: deploy/systemd/README.md
+[Unit]
+Description=fee 비트코인 기상도 판정
+OnFailure=lab-failure@%n.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/measly/fee
+Environment=PYTHONUNBUFFERED=1
+Environment=BTC_NOTE_DIR=/home/measly/lab/fee-btc-note
+Environment=MYNEWS_DB=/home/measly/lab/my-news/data/xfeed.db
+ExecStart=/usr/bin/python3 /home/measly/fee/scripts/btc_weather.py
+Nice=10
+TimeoutStartSec=5min
+StandardOutput=append:/home/measly/lab/logs/fee-btc-weather.log
+StandardError=append:/home/measly/lab/logs/fee-btc-weather.log

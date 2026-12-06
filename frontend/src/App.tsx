@@ -6,6 +6,7 @@ import BoardWritePage from './pages/board/BoardWritePage';
 import BoardDetailPage from './pages/board/BoardDetailPage';
 import ServicesPage from './pages/services/ServicesPage';
 import ServiceDetailPage from './pages/services/ServiceDetailPage';
+import WeatherPage from './pages/weather/WeatherPage';
 
 export default function App() {
   return (
@@ -17,7 +18,9 @@ export default function App() {
       <Route path="/board/:id/edit" element={<BoardWritePage />} />
       <Route path="/services" element={<ServicesPage />} />
       <Route path="/services/:id" element={<ServiceDetailPage />} />
-      <Route path="*" element={<ExplorerPage />} />
+      <Route path="/weather" element={<WeatherPage />} />
+      <Route path="/calculator" element={<ExplorerPage key="calculator" initialPhase="amount" />} />
+      <Route path="*" element={<ExplorerPage key="home" />} />
     </Routes>
   );
 }

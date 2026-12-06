@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, House } from '@phosphor-icons/react';
+import { ArrowLeft } from '@phosphor-icons/react';
+import { AppMenu } from '../../components/AppMenu';
 
 interface BoardLayoutProps {
   title: string;
@@ -27,13 +28,7 @@ export function BoardLayout({ title, onBack, right, children }: BoardLayoutProps
           </div>
           <div className="flex items-center gap-1.5">
             {right}
-            <button
-              onClick={() => navigate('/')}
-              className="p-1.5 rounded-xl hover:bg-fill-primary transition-colors"
-              aria-label="홈"
-            >
-              <House className="w-4 h-4 text-label-secondary" />
-            </button>
+            <AppMenu />
           </div>
         </div>
       </header>

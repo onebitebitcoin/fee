@@ -284,3 +284,15 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-\[fadeUp_\.45s_ease-out\] { animation: none; }
 }
+
+/* ── 비트코인 기상도 하늘 (pages/weather/WeatherSky.tsx) ── */
+@keyframes wx-rain  { from { top: -40px; } to { top: 105%; } }
+@keyframes wx-drift { from { left: -200px; } to { left: 105%; } }
+@keyframes wx-wind  { from { left: -160px; } to { left: 105%; } }
+@keyframes wx-spin  { to { transform: rotate(360deg); } }
+@keyframes wx-glow  { 0%, 100% { transform: scale(1); opacity: .92; } 50% { transform: scale(1.07); opacity: 1; } }
+@keyframes wx-float { 0% { transform: translateY(0); opacity: 0; } 25% { opacity: .9; } 100% { transform: translateY(-120px); opacity: 0; } }
+@keyframes wx-flash { 0%, 100% { opacity: 0; } 3% { opacity: .85; } 5% { opacity: 0; } 8% { opacity: .55; } 10% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .wx-sky * { animation: none !important; }
+}

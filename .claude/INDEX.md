@@ -40,6 +40,7 @@ cd frontend && npm run test
 | `mcp_server.py` | MCP 서버 진입점 |
 | `scripts/btc_path_alert.py` | BTC 경로 알림 스크립트 (자주 수정됨) |
 | `scripts/btc_status_note.py` | **서버 호스트 전용**(파이썬 3.10, 표준 라이브러리만). 운영 `/market/btc-status` 판정값으로 `claude -p --tools ''` 에게 '지금 비트코인 상황' 핵심 한 줄(24자 이내, 차트 원자료는 프롬프트에서 뺀다)을 쓰게 하고, 판정값에 없는 숫자·매수매도 권유·단정 표현이면 규칙 위반을 알려 한 번 더 쓰게 한다. 통과분만 `BTC_NOTE_DIR/btc_note.json` 에 원자적으로 쓴다. 사용자 타이머 `deploy/systemd/lab-fee-btc-note.{service,timer}`(6시간마다, 설치법 `deploy/systemd/README.md`). 테스트 `tests/test_btc_status_note.py`. |
+| `scripts/btc_weather.py` | **서버 호스트 전용**(파이썬 3.10, 표준 라이브러리만). 비트코인 기상도 판정. 매시간 최근 24시간 입력으로 날씨 6단계(`WEATHERS` 맑음·구름 조금·흐림·비·뇌우·폭풍)를 고른다: 가격(운영 `/market/btc-24h` 24시간·1시간 변화율, `/btc-status` 50일 추세), 뉴스(my-news `xfeed.db` 읽기 전용, 비트코인 관심 기사·트윗 부정 비율, 분류 30건 미만이면 제외), 커뮤니티(Mac my-cafe 가 ssh 로 보내는 `cafe_activity.json` 최근 24시간 글 수 ÷ 7일 평균, 8시간 넘으면 제외). `raw_level` → `next_state`(같은 판정 두 번 연속이어야 한 단계씩, 1시간 -5%·24시간 -10% 급락은 바로, 뇌우 24시간 지속 → 폭풍). 날짜(KST)별 가장 궂었던 날씨 `daily`(달력용, 400일). `--backfill N` 은 일봉 종가·50일 평균·그날 부정 비율로 지난 날짜를 채운다(기존 기록 유지). 결과 `BTC_NOTE_DIR/btc_weather.json`. 타이머 `deploy/systemd/lab-fee-btc-weather.{service,timer}`(매시 5분). 테스트 `tests/test_btc_weather.py`. |
 | `scripts/gen_recommend_golden.py` | 추천/필터 golden 회귀 기준 생성기. fixture → oracle 로직 적용 → `recommend.golden.json` 작성. 로직 의도 변경 시 재실행. |
 | `Dockerfile` | 멀티스테이지 빌드 (node:20-alpine → python:3.11-slim). Playwright chromium 포함. |
 | `docker-compose.yml` | Ubuntu 프로덕션 배포용. PostgreSQL 15 + 앱 + nginx 3-컨테이너 구성. 호스트 폴더 읽기 전용 마운트 두 개: my-news 내보내기(`/data/mynews`), '지금 비트코인 상황' LLM 해설(`${BTC_NOTE_DIR:-/home/measly/lab/fee-btc-note}` → `/data/btc-note`). 운영 레지스트리(출금 규칙·한도, `admin.py` `DEFAULT_REGISTRY`)와 CARF(`carf_seed.py`)는 DB 에 저장되므로 기본값을 고치면 배포 뒤 `POST /admin/registry/refresh`·`POST /admin/carf/seed` 로 다시 채워야 한다. |
@@ -60,7 +61,7 @@ cd frontend && npm run test
 | `stats.py` | `/stats/*` | 접속 통계 |
 | `board.py` | `/board/*` | 게시판 게시글/댓글 CRUD. 일반/제보=닉네임+비밀번호(해시), 공지=admin `X-API-Key`. 검색(제목+내용)·페이지네이션·공지 상단고정(별도 반환). 비밀번호 검증 실패 403, 응답에 password 필드 미포함. |
 | `news.py` | `/news/*` | 비트코인 주요 이슈 순위(`GET /news/keywords`, 경로명은 하위 호환). my-news 가 같은 서버에서 수집 파이프라인이 끝날 때마다(약 30~45분 간격, `lab-mynews-pipeline.service` 의 ExecStartPost) 최근 12시간(`window_hours`) 기사 중 같은 사건 기사를 임베딩으로 묶고 LLM 이 사건 이름을 붙여, 기사 수 + 최근 3시간 기사 수×2 점수 순으로 쓰는 `btc_issues.json` 을 `services/news_keywords.py` 로 읽어 그대로 전달. 파일 없음/형식 오류 503, 가장 최근 수집 기사 시각(`latest_at`, 없으면 `generated_at`)이 3시간 넘게 지나면 `stale: true`. |
-| `market/overview.py` | `/market/btc-24h`, `/market/btc-status` | 첫 화면 시세 카드 보강. `btc-24h`: `btc_trend_service`(바이낸스 1시간봉 24개, 5분 캐시), 실패 시 502. `btc-status`: '지금 비트코인 상황'(`btc_status_service`), 실패 시 502. 선물 신호(펀딩비·미결제약정)는 0.19.0 에서, 청산 규모는 0.17.1 에서 없앴다(마이그레이션 `c3d8f1a2b4e6` 가 `liquidation_events` 삭제). |
+| `market/overview.py` | `/market/btc-24h`, `/market/btc-status`, `/market/btc-weather` | 첫 화면 시세 카드 보강. `btc-weather`: 호스트 타이머가 쓴 기상도 파일(`services/btc_weather.py` `load_weather`, 3시간 넘으면 `stale`, 없거나 형식 오류 503). `btc-24h`: `btc_trend_service`(바이낸스 1시간봉 24개, 5분 캐시), 실패 시 502. `btc-status`: '지금 비트코인 상황'(`btc_status_service`), 실패 시 502. 선물 신호(펀딩비·미결제약정)는 0.19.0 에서, 청산 규모는 0.17.1 에서 없앴다(마이그레이션 `c3d8f1a2b4e6` 가 `liquidation_events` 삭제). |
 
 #### `backend/app/domain/`
 
@@ -166,6 +167,8 @@ cd frontend && npm run test
 | `src/lib/pwa.ts` | 서비스워커 등록(`registerAppServiceWorker`, 프로덕션 빌드에서만) + `beforeinstallprompt` 보관/`promptInstall` + standalone·iOS Safari 판별 + 안내 닫음 기억(`pwa.installDismissed`). `main.tsx` 가 `listenInstallEvents()`/`registerAppServiceWorker()` 호출. `pwa.test.ts`(12케이스). |
 | `src/components/InstallPrompt.tsx` | `ExplorerPage` 헤더의 "앱 설치" 버튼. Chrome 계열은 네이티브 설치 프롬프트, iOS Safari 는 "공유 → 홈 화면에 추가" 안내. standalone 실행 중·설치 후·닫은 뒤에는 숨긴다. |
 | `src/pages/ExplorerPage.tsx` | **얇은 컨트롤러 (~90줄)**. `ExplorerProvider` + `ExplorerShell`(헤더/푸터) + `StepTimeline`(진행 타임라인) + `StepFrame`(현재 phase의 모션 래퍼). 실제 단계 UI는 `explorer/steps/*`에 위임. |
+| `src/components/AppMenu.tsx` | 주 메뉴(`MENU_ITEMS`: 홈·수수료 계산기 `/calculator`·기상도 `/weather`·서비스·게시판). sm 이상은 헤더에 펼침, 휴대폰은 석 줄 버튼으로 펼침(주소 바뀌면 닫힘). `ExplorerPage` 헤더와 `BoardLayout` 헤더에 들어간다. 테스트 `AppMenu.test.ts`. |
+| `src/pages/weather/` | 비트코인 기상도. `weather.ts`(날씨별 하늘색·효과 수 `WEATHER_META`, 판정 기준 문구 `WEATHER_RULES`, 애니메이션 요소 배치 `skyEffects`, 달력 `monthGrid`/`shiftMonth`/`monthSummary`/`kstToday`, 테스트 `weather.test.ts`), `WeatherSky.tsx`(움직이는 하늘: 해·빛 알갱이·구름·바람·비·번개, 키프레임 `index.css` 의 `wx-*`, 동작 줄이기면 멈춤), `WeatherBanner.tsx`(첫 화면 맨 위 배너 → `/weather`, `useBtcWeather` 10분마다), `WeatherPage.tsx`(`/weather`: 지금 하늘 + 날짜별 날씨 달력 + 판정 기준). |
 | `src/pages/explorer/timeline.ts` | **마법사 진행 타임라인 순수 로직.** `timelinePhases(sel, current, mode)` — `flowStart(mode)`에서 시작해 `flowNext()`를 반복 적용해 실제로 거쳐온 단계 목록 산출(분기 규칙은 `flow.ts` 그래프 단일 기준, 여기서 재정의 안 함). `buildTimeline(sel, current, mode)` — 단계별 라벨/선택값(한글)/파비콘 id/상태(done·current) 생성. **`SELL_PHASE_LABEL` 이 뜻이 달라지는 단계만 라벨을 덮어쓴다(`출금 방식`→`전송 방식`, `이동 방식`→`매도 경로`), 매도 경로 값은 `SELL_COIN_LABEL`(`국내 직접`/`해외 경유`).** `timeline.test.ts`(13케이스). |
 | `src/pages/explorer/StepTimeline.tsx` | 마법사 상단 가로 진행 타임라인 UI(표시 전용). 완료 단계 체크 아이콘 + 거래소 파비콘 + 단계명/선택값 2줄 칩, 현재 단계는 브랜드 액센트로 강조. 단계 1개 이하면 렌더 안 함, 가로 스크롤 지원. |
 | `src/pages/explorer/flow.ts` | **순서/경로 정의 (Single Source).** `Phase`·`CoinType`·`Destination` 타입, 방향별 그래프 `BUY_FLOW`/`SELL_FLOW`(각 단계 next(state)), `flowFor(mode)`, `flowNext`/`flowPrev`(모드 인자, 기본 `buy`), `flowStart(mode)`(마법사 첫 단계: 살 때 `domestic`, 팔 때 `btc_method`), `PHASES`/`SELL_PHASES`/`phaseIdx(p, mode)`, `sellPhasesAfter(phase)`(팔 때 선택을 바꾸면 비울 뒤쪽 선택 단계 목록). **순서·경로 변경 시 이 파일만 수정.** 살 때: `domestic→coin→(BTC→btc_method→result / BTC_GLOBAL→btc_method→global→…/ USDT→global→…)→global_exit_method→(lightning→destination→(lightning_wallet→result / personal→swap_service→result) / onchain→result)`. 팔 때(자금 흐름 순서): `btc_method(전송 방식)→(lightning→swap_service)→coin(매도 경로)→(BTC→domestic / USDT→global→network→domestic)→result`. **팔 때는 종착지가 원화 계좌 하나뿐이라 `destination` 단계가 없고, 출발점이 이미 개인 지갑이라 `BTC_GLOBAL` 코인 선택지도 없으며, `global_exit_method` 단계도 지나지 않는다(전송 방식은 경로 종류와 무관하게 `btcMethod` 하나가 쥔다).** `flow.test.ts`(19케이스). |
@@ -200,7 +203,7 @@ cd frontend && npm run test
 | `src/components/ErrorBoundary.tsx` | 에러 바운더리 |
 | `src/index.css` | **팔레트 단일 소스.** `:root`(살 때, 웜 크림)와 `:root[data-theme="sell"]`(팔 때, 라이트 퍼플) 두 블록에 모든 색상 변수가 있다. 배경·카드·라벨·헤어라인·그림자·앰비언트 광원·스크롤바·결과 히어로 그라디언트까지 변수로 뺀 상태라, **색을 바꾸려면 이 두 블록만 고친다.** `--acc-brand`/`--fill-rgb` 는 Tailwind 투명도 수정자(`bg-acc-brand/15`)를 받으려고 채널 삼원색 형식이다. `--acc-green`/`--acc-red`/`--acc-blue` 는 성공·위험·정보를 뜻하는 의미색이라 모드가 바뀌어도 값을 유지한다. |
 | `tailwind.config.js` | 색상 토큰이 모두 `index.css` 의 CSS 변수를 가리킨다. `acc-brand`(모드별 시그니처 액센트), `line`/`line-soft`/`line-strong`(카드 내부 헤어라인), `fill-*`(기본 투명도를 지니면서 `/50` 수정자도 받도록 함수형 색상값 — 수정자가 없을 때 Tailwind 가 `var(--tw-bg-opacity, 1)` 플레이스홀더를 넘기므로 그 판별이 들어 있다). **이 파일에는 색상값을 직접 쓰지 않는다.** |
-| `src/App.tsx` | 라우팅. `/admin`, `/board`(목록), `/board/new`(작성), `/board/:id`(상세), `/board/:id/edit`(수정), `/services`(서비스 검색), `/services/:id`(서비스 상세), `*`→ExplorerPage. |
+| `src/App.tsx` | 라우팅. `/admin`, `/board`(목록), `/board/new`(작성), `/board/:id`(상세), `/board/:id/edit`(수정), `/services`(서비스 검색), `/services/:id`(서비스 상세), `/weather`(비트코인 기상도), `/calculator`(ExplorerPage 를 금액 입력 단계에서 시작, `ExplorerProvider initialPhase`), `*`→ExplorerPage. |
 | `src/pages/services/serviceDirectory.ts` | **서비스 디렉토리 순수 로직.** `ServiceNode` 타입 + `buildServiceNodes()`(status/capabilities/스왑수수료/caution/CARF 병합, LN 노드 방향별 dedup — ln_to_onchain 우선) + `filterServiceNodes()`(한글명·영문 id 검색 + 타입 필터). `serviceDirectory.test.ts`(6케이스). |
 | `src/pages/services/useServiceNodes.ts` | 목록/상세 공용 fetch 훅 — 공개 API 5종 병렬 호출(`getExchangeStatus`/`getExchangeCapabilities`/`getLightningSwapFees`/`getCaution`/`getCarfExchanges`), 부가 API 실패는 빈값 폴백. |
 | `src/pages/services/ServicesPage.tsx` | `/services` — 검색 인풋 + 타입 칩(전체/국내/해외/라이트닝) + 노드 카드 리스트(파비콘·KYC/라이트닝/유의/공지 칩) → `/services/:id` 이동. `BoardLayout` 재사용. |
@@ -208,7 +211,7 @@ cd frontend && npm run test
 | `src/pages/board/BoardListPage.tsx` | 게시판 목록. 검색(제목+내용)·페이지네이션(20)·공지 상단고정+색상구분. 글쓰기 버튼. |
 | `src/pages/board/BoardDetailPage.tsx` | 게시글 상세 + 본문 수정/삭제(비밀번호) + 댓글 목록/작성/수정/삭제(인라인, 비밀번호). |
 | `src/pages/board/BoardWritePage.tsx` | 작성/수정 폼. 일반/제보 카테고리, 닉네임+비밀번호. `?template=report` 시 제보 템플릿 프리필. |
-| `src/pages/board/BoardLayout.tsx` | 게시판 공통 헤더/레이아웃 (뒤로/홈 버튼). |
+| `src/pages/board/BoardLayout.tsx` | 게시판·서비스·기상도 공통 헤더/레이아웃 (뒤로 버튼 + `AppMenu`). |
 | `src/pages/board/categoryStyle.ts` | 카테고리별 라벨/뱃지/행 색상(공지=브랜드 액센트, 제보=blue). `categoryStyle.test.ts`. |
 | `src/pages/board/reportTemplate.ts` | 제보 링크 ↔ 글쓰기 프리필 빌더(buildReportQuery/parseReportContext/buildReportTemplate). `reportTemplate.test.ts`. |
 | `src/pages/board/AdminNoticePanel.tsx` | AdminPage "게시판 공지" 탭 — 공지 작성/수정/삭제(X-API-Key, `admin_key` sessionStorage). |
@@ -250,6 +253,7 @@ cd frontend && npm run test
 | GET | `/market/carf-exchanges` | CARF 거래소 정보 | 없음 |
 | GET | `/market/btc-24h` | 24시간 가격 추이(바이낸스 1h) | 300초 TTL |
 | GET | `/market/btc-status` | 지금 비트코인 상황: 판정값(`facts`)·템플릿 문장(`texts`)·LLM 해설(`note`, 없으면 null)·`computed_at`·`history_as_of` | 300초 TTL (Coin Metrics 이력 6시간) |
+| GET | `/market/btc-weather` | 비트코인 기상도: `key`·`name`·`reason`·`generated_at`·`stale`·`inputs`·`daily`(날짜→날씨) | 파일 직접 읽음 (호스트 타이머 매시간 갱신) |
 | GET | `/news/keywords` | 비트코인 주요 이슈 순위 (my-news `btc_issues.json`) | 없음 (수집 파이프라인 종료 시 갱신) |
 | POST | `/crawl-runs/trigger` | 수동 크롤링 트리거 | - |
 | GET | `/exchanges/caution` | 거래소별 유의 플래그 전체 조회 | 없음 |

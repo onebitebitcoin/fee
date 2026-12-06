@@ -477,3 +477,19 @@ export interface BtcStatusResponse {
 export interface NewsKeywordItem { title: string; title_orig?: string; src: string; url: string; at: string }
 export interface NewsKeyword { name: string; count: number; recent: number; items: NewsKeywordItem[] }
 export interface NewsKeywordsResponse { generated_at: string; latest_at?: string | null; window_hours?: number; total: number; rank: NewsKeyword[]; stale: boolean }
+
+// ── 비트코인 기상도 (GET /market/btc-weather) ─────────────────────────────
+export type WeatherKey = 'clear' | 'partly' | 'cloudy' | 'rain' | 'thunder' | 'storm';
+export interface BtcWeatherResponse {
+  key: WeatherKey;
+  name: string;
+  reason: string;
+  generated_at: string;
+  stale: boolean;
+  inputs: {
+    change_24h_pct?: number; change_1h_pct?: number; trend_state?: number;
+    news_negative_pct?: number | null; community_volume_ratio?: number | null;
+  };
+  /** 한국 날짜('2026-12-05') → 그날 가장 궂었던 날씨 */
+  daily: Record<string, WeatherKey>;
+}

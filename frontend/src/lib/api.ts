@@ -111,6 +111,9 @@ export const api = {
   getBtcStatus: (): Promise<BtcStatusResponse> =>
     request('/api/v1/market/btc-status'),
 
+  getBtcWeather: (): Promise<import('../types').BtcWeatherResponse> =>
+    request('/api/v1/market/btc-weather'),
+
   getPopularPaths: (mode: import('../types').PathMode): Promise<import('../types').PopularPathsResponse> =>
     request(`/api/v1/market/path-finder/popular?mode=${mode}`),
 

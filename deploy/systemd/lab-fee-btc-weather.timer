@@ -1,0 +1,11 @@
+[Unit]
+Description=fee 비트코인 기상도 판정 매시간 (5분)
+
+[Timer]
+# 바이낸스 1시간봉이 닫힌 직후에 판정한다
+OnCalendar=*-*-* *:05:00
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

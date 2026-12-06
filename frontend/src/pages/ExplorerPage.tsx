@@ -1,19 +1,19 @@
 import { useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { House, ClipboardText, ListMagnifyingGlass } from '@phosphor-icons/react';
+import { House } from '@phosphor-icons/react';
 import type { Phase } from './explorer/flow';
 import { SPRING_SLOW } from './explorer/constants';
 import { ExplorerProvider, useExplorer } from './explorer/ExplorerContext';
 import { STEP_REGISTRY } from './explorer/registry';
 import { StepTimeline } from './explorer/StepTimeline';
 import InstallPrompt from '../components/InstallPrompt';
+import { AppMenu } from '../components/AppMenu';
 
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 
-export default function ExplorerPage() {
+export default function ExplorerPage({ initialPhase = 'input' }: { initialPhase?: 'input' | 'amount' }) {
   return (
-    <ExplorerProvider>
+    <ExplorerProvider initialPhase={initialPhase}>
       <ExplorerShell />
     </ExplorerProvider>
   );
@@ -64,22 +64,6 @@ function ExplorerShell() {
 
           <div className="flex items-center gap-3 whitespace-nowrap">
             <InstallPrompt />
-            <Link
-              to="/services"
-              className="flex items-center gap-1 text-label-tertiary hover:text-label-secondary transition-colors"
-              title="서비스 검색"
-            >
-              <ListMagnifyingGlass className="w-3.5 h-3.5" />
-              <span className="text-xs font-medium">서비스</span>
-            </Link>
-            <Link
-              to="/board"
-              className="flex items-center gap-1 text-label-tertiary hover:text-label-secondary transition-colors"
-              title="게시판"
-            >
-              <ClipboardText className="w-3.5 h-3.5" />
-              <span className="text-xs font-medium">게시판</span>
-            </Link>
             {allData && (
               <button
                 onClick={reset}
@@ -89,6 +73,7 @@ function ExplorerShell() {
                 <House className="w-3.5 h-3.5" />
               </button>
             )}
+            <AppMenu />
           </div>
         </div>
       </header>

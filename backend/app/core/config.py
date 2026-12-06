@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     mynews_keywords_path: Path = Path('/data/mynews/btc_issues.json')
     # 서버 호스트 타이머(scripts/btc_status_note.py, claude -p)가 쓰는 '지금 비트코인 상황' LLM 해설 파일. 읽기 전용 마운트.
     btc_note_path: Path = Path('/data/btc-note/btc_note.json')
+    # 같은 폴더에 호스트 타이머(scripts/btc_weather.py)가 매시간 쓰는 비트코인 기상도 판정 파일.
+    btc_weather_path: Path = Path('/data/btc-note/btc_weather.json')
 
     @property
     def cors_origin_list(self) -> list[str]:

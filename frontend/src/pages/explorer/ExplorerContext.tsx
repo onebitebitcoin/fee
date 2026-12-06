@@ -47,8 +47,9 @@ import {
   type SellSelection,
 } from './sellWizard';
 
-function useExplorerValue() {
-  const [phase, setPhase]         = useState<Phase>('input');
+function useExplorerValue(initialPhase: 'input' | 'amount') {
+  // 메뉴의 '수수료 계산기'(/calculator)는 첫 화면의 '추천 경로' 버튼을 누른 것처럼 금액 입력 단계에서 시작한다
+  const [phase, setPhase]         = useState<Phase>(initialPhase);
   // 첫 화면 버튼이 고른 목적지. 금액 단계(amount)에서 검색을 누르면 이쪽으로 간다
   const [searchDest, setSearchDest] = useState<'recommendation' | 'wizard'>('recommendation');
   // 탐색 방향. 'buy' = 원화로 비트코인을 사서 개인 지갑으로 받기,
@@ -758,8 +759,8 @@ export type ExplorerCtx = ReturnType<typeof useExplorerValue>;
 
 const ExplorerContext = createContext<ExplorerCtx | null>(null);
 
-export function ExplorerProvider({ children }: { children: ReactNode }) {
-  const value = useExplorerValue();
+export function ExplorerProvider({ children, initialPhase = 'input' }: { children: ReactNode; initialPhase?: 'input' | 'amount' }) {
+  const value = useExplorerValue(initialPhase);
   return <ExplorerContext.Provider value={value}>{children}</ExplorerContext.Provider>;
 }
 

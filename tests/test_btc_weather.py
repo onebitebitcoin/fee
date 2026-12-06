@@ -1,0 +1,92 @@
+"""서버 호스트 기상도 스크립트 — 날씨 판정, 한 단계씩 바뀌는 완충, 급락 즉시 반영, 날짜별 기록, 입력 집계."""
+import json
+import sqlite3
+from datetime import datetime, timedelta, timezone
+
+import scripts.btc_weather as wx
+
+NOW = datetime(2026, 12, 6, 3, 0, tzinfo=timezone.utc)
+
+
+def test_raw_level_picks_weather_from_price_trend_and_news():
+    assert wx.raw_level(-10.1, -1, 49, None) == wx.THUNDER          # 하루 -7% 넘게 하락
+    assert wx.raw_level(-1.0, -1, 52, 2.3) == wx.THUNDER            # 부정 50% 이상 + 글 평소 2배
+    assert wx.raw_level(-1.0, -1, 52, 1.2) == wx.RAIN               # 글 수가 평소 수준이면 비까지
+    assert wx.raw_level(-4.0, 1, 20, None) == wx.RAIN
+    assert wx.raw_level(0.6, -1, 42, None) == wx.CLOUDY             # 지난주 11/29: 하락 추세, 변동 작음
+    assert wx.raw_level(1.0, 1, 25, None) == wx.CLEAR
+    assert wx.raw_level(1.0, 1, 35, None) == wx.PARTLY
+    assert wx.raw_level(6.0, -1, 30, None) == wx.CLEAR              # 큰 반등은 추세와 상관없이 맑음
+    assert wx.raw_level(0.0, 0, None, None) == wx.PARTLY            # 뉴스가 없으면 중간값으로 본다
+
+
+def test_weather_moves_one_step_only_after_two_same_readings():
+    s1 = wx.next_state(None, wx.CLOUDY, NOW, emergency=False)
+    assert s1['level'] == wx.CLOUDY
+    s2 = wx.next_state(s1, wx.CLEAR, NOW + timedelta(hours=1), emergency=False)
+    assert s2['level'] == wx.CLOUDY and s2['pending'] == wx.CLEAR   # 한 번은 지켜본다
+    s3 = wx.next_state(s2, wx.CLEAR, NOW + timedelta(hours=2), emergency=False)
+    assert s3['level'] == wx.PARTLY                                 # 두 번째에 한 단계만
+    s4 = wx.next_state(s3, wx.RAIN, NOW + timedelta(hours=3), emergency=False)
+    assert s4['level'] == wx.PARTLY                                 # 방향이 바뀌면 다시 지켜본다
+
+
+def test_crash_jumps_immediately_and_long_thunder_becomes_storm():
+    calm = {'level': wx.CLOUDY, 'pending': wx.CLOUDY, 'severe_since': None}
+    s = wx.next_state(calm, wx.THUNDER, NOW, emergency=True)
+    assert s['level'] == wx.THUNDER and s['severe_since'] == NOW.isoformat()
+    later = wx.next_state(s, wx.THUNDER, NOW + timedelta(hours=25), emergency=False)
+    assert later['pending'] == wx.STORM
+    assert wx.next_state(later, wx.THUNDER, NOW + timedelta(hours=26), emergency=False)['level'] == wx.STORM
+    assert wx.next_state(later, wx.RAIN, NOW + timedelta(hours=26), emergency=False)['severe_since'] is None
+
+
+def test_build_writes_reason_history_and_worst_weather_of_the_day():
+    out = wx.build(None, NOW, -14.8, -0.4, -1, 54.0, 2.1)
+    assert (out['key'], out['name']) == ('thunder', '뇌우')
+    assert out['reason'] == '24시간 -14.8% · 하락 추세 · 부정 기사 54% · 커뮤니티 글 평소 2.1배'
+    assert out['daily'] == {'2026-12-06': 'thunder'}
+    calmer = {**out, 'state': {'level': wx.RAIN, 'pending': wx.RAIN, 'severe_since': None}}
+    again = wx.build(calmer, NOW + timedelta(hours=1), -4.0, 0.1, -1, 40.0, None)
+    assert again['key'] == 'rain' and again['daily'] == {'2026-12-06': 'thunder'}  # 그날 가장 궂었던 날씨를 남긴다
+    assert len(again['history']) == 2
+
+
+def test_cafe_volume_ratio_skips_failed_cafes_and_stale_files():
+    activity = {'measured_at': '2026-12-06T11:15+09:00', 'volumes': {
+        '가투법': {'last_24h': 366, 'last_7d': 2605, 'daily_avg_7d': 372.1},
+        '비트맨': {'last_24h': 992, 'last_7d': 4272, 'daily_avg_7d': 610.3},
+        '디시 비갤': {'last_24h': 0, 'last_7d': 0, 'daily_avg_7d': 0.0},
+    }}
+    assert round(wx.cafe_volume_ratio(activity, NOW), 2) == round((366 + 992) / (372.1 + 610.3), 2)
+    assert wx.cafe_volume_ratio(activity, NOW + timedelta(hours=9)) is None
+    assert wx.cafe_volume_ratio(None, NOW) is None
+
+
+def test_news_negative_pct_counts_btc_interested_items_in_window(tmp_path):
+    db = tmp_path / 'x.db'
+    conn = sqlite3.connect(db)
+    conn.execute('CREATE TABLE items (sort_ts TEXT, is_duplicate INT, category TEXT, asset TEXT, sentiment TEXT)')
+    rows = [('2026-12-06T01:00:00', 0, 'interested', 'btc', 'negative')] * 30 \
+        + [('2026-12-06T01:00:00', 0, 'interested', 'btc,ai', 'positive')] * 10 \
+        + [('2026-12-06T01:00:00', 1, 'interested', 'btc', 'positive')] * 50 \
+        + [('2026-12-04T01:00:00', 0, 'interested', 'btc', 'positive')] * 50 \
+        + [('2026-12-06T01:00:00', 0, 'not_interested', 'btc', 'positive')] * 50
+    conn.executemany('INSERT INTO items VALUES (?,?,?,?,?)', rows)
+    conn.commit()
+    conn.close()
+    assert wx.news_negative_pct(db, NOW) == 75.0
+    assert wx.news_negative_pct(db, NOW - timedelta(hours=3)) is None  # 분류된 글이 30개 미만
+
+
+def test_backfill_marks_second_thunder_day_as_storm():
+    chart = {'dates': ['d0', 'd1', 'd2', 'd3'], 'closes': [100, 101, 90, 78], 'sma50': [None, None, None, None]}
+    out = wx.backfill_daily(chart, {'d1': 30.0, 'd2': 49.0, 'd3': 54.0})
+    assert out == {'d1': 'partly', 'd2': 'thunder', 'd3': 'storm'}
+
+
+def test_write_atomic_replaces_file(tmp_path):
+    path = tmp_path / 'w.json'
+    wx.write_atomic(path, {'key': 'rain'})
+    wx.write_atomic(path, {'key': 'storm'})
+    assert json.loads(path.read_text(encoding='utf-8')) == {'key': 'storm'}

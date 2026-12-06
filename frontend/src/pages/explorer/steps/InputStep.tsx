@@ -9,6 +9,7 @@ import { BtcStatusCard } from '../BtcStatusCard';
 import { BtcTrendSection } from '../BtcTrendSection';
 import { NewsKeywordsCard } from '../NewsKeywordsCard';
 import { PopularPathsCard } from '../PopularPathsCard';
+import { WeatherBanner } from '../../weather/WeatherBanner';
 import { api } from '../../../lib/api';
 import {
   filterDisabledWithdrawals,
@@ -125,6 +126,9 @@ export function InputStep() {
 
   return (
     <>
+              {/* 비트코인 기상도: 매시간 판정한 시장 날씨를 움직이는 하늘로 보여 준다. 누르면 기상도 달력(/weather) */}
+              <WeatherBanner />
+
               {/* 지원 거래소 마퀴 */}
               <ExchangeMarquee />
 
