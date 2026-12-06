@@ -65,15 +65,8 @@ function MoodBar({ label, pos, neg, ratio, missing }: {
 
 export function WeatherIndicators({ inputs }: { inputs: WeatherInputs }) {
   const chg = inputs.change_24h_pct;
-  const neg = inputs.negative_pct ?? inputs.news_negative_pct;
   return (
     <div className="space-y-4">
-      {neg != null && (
-        <p className="flex items-baseline justify-between rounded-lg bg-fill-tertiary px-2.5 py-1.5 text-[11px] text-label-secondary">
-          <span>판정에 쓴 부정 비율 <span className="text-label-tertiary">(뉴스·커뮤니티 평균)</span></span>
-          <span className={`text-[13px] font-bold num ${negTone(neg)}`}>{neg.toFixed(0)}%</span>
-        </p>
-      )}
       <MoodBar label="뉴스 분위기 · 활성도" pos={inputs.news_positive_count} neg={inputs.news_negative_count}
         ratio={inputs.news_activity_ratio} missing="뉴스 자료 없음" />
       <MoodBar label="커뮤니티 분위기 · 활성도" pos={inputs.community_positive_count} neg={inputs.community_negative_count}
@@ -101,7 +94,9 @@ const n = (v?: number) => (v == null ? '-' : v.toLocaleString());
 
 /** 물음표 설명 안에 넣는 세부 숫자: 감성별 건수와 24시간·평소 글 수. */
 export function IndicatorNumbers({ inputs }: { inputs: WeatherInputs }) {
+  const neg = inputs.negative_pct ?? inputs.news_negative_pct;
   const rows: [string, string][] = [
+    ['판정에 쓴 부정 비율 (뉴스·커뮤니티 평균)', neg == null ? '-' : `${neg.toFixed(0)}%`],
     ['뉴스 긍정·중립·부정', `${n(inputs.news_positive_count)} · ${n(inputs.news_neutral_count)} · ${n(inputs.news_negative_count)}건`],
     ['뉴스 최근 24시간 / 평소 하루', `${n(inputs.news_total_24h)} / ${n(inputs.news_avg_7d == null ? undefined : Math.round(inputs.news_avg_7d))}건`],
     ['커뮤니티 긍정·중립·부정', `${n(inputs.community_positive_count)} · ${n(inputs.community_neutral_count)} · ${n(inputs.community_negative_count)}개`],
