@@ -123,9 +123,6 @@ export function InputStep() {
               {/* 비트코인 기상도: 매시간 판정한 시장 날씨를 움직이는 하늘로 보여 준다. 누르면 기상도 달력(/weather) */}
               <WeatherBanner />
 
-              {/* 지원 거래소 마퀴 */}
-              <ExchangeMarquee />
-
               {/* BTC 시세 + 프리미엄 패널 로딩 (최초 kimp/live fetch 대기) */}
               {!btcPrice && btcPriceLoading && (
                 <div className="ios-card rounded-2xl px-4 py-5">
@@ -348,6 +345,9 @@ export function InputStep() {
                   오늘 {stats.visitors_today.toLocaleString('ko-KR')}회 · 누적 {stats.visitors_total.toLocaleString('ko-KR')}회
                 </p>
               )}
+
+              {/* 지원 거래소 마퀴 — 페이지 맨 아래 */}
+              <ExchangeMarquee />
     </>
   );
 }
