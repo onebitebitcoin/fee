@@ -494,7 +494,8 @@ export interface BtcWeatherResponse {
   /** 시장 기대감(오른다 %) 매시간 기록, 최근 7일. 판정에는 쓰지 않는다 */
   expect_history?: ExpectPoint[];
 }
-export interface ExpectPoint { t: string; up: number }
+/** liq_long / liq_short: 그 1시간 OKX 롱(큰 하락)·숏(큰 상승) 청산 금액(백만 달러). 대규모일 때만 있다 */
+export interface ExpectPoint { t: string; up: number; liq_long?: number; liq_short?: number }
 /** 판정 수치. 값이 없으면 그 항목은 판정에 쓰지 않은 것이다(뉴스 분류 부족, 커뮤니티 파일 오래됨, 지난 날짜). */
 export interface WeatherInputs {
   change_24h_pct?: number; change_1h_pct?: number; trend_state?: number;
@@ -509,6 +510,8 @@ export interface WeatherInputs {
   /** 시장 기대감: CoinGecko 상승 투표와 바이낸스·바이빗·OKX 롱 계정 비율(롱 = 오른다)의 평균. 판정에는 쓰지 않는다 */
   expect_up_pct?: number; expect_vote_up_pct?: number | null; expect_binance_long_pct?: number | null;
   expect_bybit_long_pct?: number | null; expect_okx_long_pct?: number | null;
+  /** 지난 1시간 OKX 롱·숏 강제청산 금액(백만 달러) */
+  long_liq_1h_musd?: number; short_liq_1h_musd?: number;
 }
 export interface WeatherDayDetail extends WeatherInputs {
   key: WeatherKey;

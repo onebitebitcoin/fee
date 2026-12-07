@@ -10,6 +10,8 @@
 4. 시장 기대감(화면에만 보이고 판정에는 쓰지 않는다): CoinGecko '오늘 비트코인 기분' 투표의 상승 비율과
    바이낸스·바이빗·OKX 선물의 롱 계정 비율을 '오른다'로 보고 평균한다. 매시간 expect_history 에 7일치를 남기고,
    기록이 없으면 거래소 3곳의 지난 7일 1시간 비율로 채운다(CoinGecko 는 지난 값을 주지 않는다).
+   OKX 공개 청산 기록(최근 반나절만 제공)으로 지난 1시간 롱·숏 강제청산 금액을 재서, 한쪽이 LIQ_MARK_MUSD 이상이면
+   그 시각 기록에 liq_long / liq_short(백만 달러)를 붙인다. 차트는 롱 청산을 큰 하락, 숏 청산을 큰 상승으로 표시한다.
 
 판정은 날씨 6단계(맑음~폭풍)다. 날씨가 시간마다 들쭉날쭉하지 않도록
 같은 판정이 두 번 연속 나와야 한 단계씩 움직인다. 1시간 -5% 이하 또는 24시간 -10% 이하 급락은 바로 반영한다.
@@ -51,6 +53,10 @@ COINGECKO_URL = ('https://api.coingecko.com/api/v3/coins/bitcoin?localization=fa
 BINANCE_URL = 'https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=1h&limit={n}'
 BYBIT_URL = 'https://api.bybit.com/v5/market/account-ratio?category=linear&symbol=BTCUSDT&period=1h&limit={n}'
 OKX_URL = 'https://www.okx.com/api/v5/rubik/stat/contracts/long-short-account-ratio?ccy=BTC&period=1H'
+OKX_LIQ_URL = 'https://www.okx.com/api/v5/public/liquidation-orders?instType=SWAP&uly=BTC-USDT&state=filled&limit=100'
+OKX_CONTRACT_BTC = 0.01       # BTC-USDT-SWAP 계약 1개 = 0.01 BTC
+LIQ_MAX_PAGES = 60            # 한 시간치를 읽을 때 넘기는 쪽 수 상한(평소 한 시간은 4쪽 안팎)
+LIQ_MARK_MUSD = 10.0          # OKX 한 곳에서 1시간 한쪽 청산이 이 금액(백만 달러) 이상이면 대규모로 표시한다(평소 1~3)
 DAILY_KEEP = 400
 KST = timezone(timedelta(hours=9))
 KEY_LEVEL = {k: i for i, (k, _) in enumerate(WEATHERS)}
@@ -236,6 +242,32 @@ def seed_expect_history(series: list[dict[int, float]]) -> list[dict]:
     return out
 
 
+def liq_usd(details: list[dict], since_ms: int) -> dict[str, float]:
+    """OKX 청산 기록 중 since_ms 이후 강제청산된 금액(달러)을 롱·숏 포지션별로 합친다."""
+    out = {'long': 0.0, 'short': 0.0}
+    for d in details:
+        if d.get('posSide') in out and int(d['ts']) >= since_ms:
+            out[d['posSide']] += float(d['sz']) * OKX_CONTRACT_BTC * float(d['bkPx'])
+    return out
+
+
+def okx_liq_musd(now: datetime) -> dict[str, float]:
+    """지난 1시간 OKX 롱·숏 청산 금액(백만 달러). 최근 것부터 한 쪽(100건)씩 거슬러 읽는다."""
+    since = int((now - timedelta(hours=1)).timestamp() * 1000)
+    total, after = {'long': 0.0, 'short': 0.0}, None
+    for _ in range(LIQ_MAX_PAGES):
+        body = fetch_json(OKX_LIQ_URL + (f'&after={after}' if after else ''))
+        details = [d for g in body['data'] for d in g['details']]
+        if not details:
+            break
+        page = liq_usd(details, since)
+        total = {k: total[k] + page[k] for k in total}
+        after = min(int(d['ts']) for d in details)
+        if after < since:
+            break
+    return {k: round(v / 1e6, 1) for k, v in total.items()}
+
+
 def _try(name: str, fn):
     try:
         return fn()
@@ -244,7 +276,7 @@ def _try(name: str, fn):
         return None
 
 
-def expectation_inputs(has_history: bool) -> tuple[dict, list[dict]]:
+def expectation_inputs(has_history: bool, now: datetime) -> tuple[dict, list[dict]]:
     """(지금 기대감 입력, 기록이 없을 때 채울 지난 7일). 기록이 있으면 거래소는 마지막 1시간만 읽는다."""
     n = 1 if has_history else EXPECT_KEEP
     binance = _try('binance', lambda: binance_up(fetch_json(BINANCE_URL.format(n=n)))) or {}
@@ -252,6 +284,9 @@ def expectation_inputs(has_history: bool) -> tuple[dict, list[dict]]:
     okx = _try('okx', lambda: okx_up(fetch_json(OKX_URL))) or {}
     vote = _try('coingecko', lambda: fetch_json(COINGECKO_URL).get('sentiment_votes_up_percentage'))
     now_inputs = expectation(None if vote is None else float(vote), latest(binance), latest(bybit), latest(okx))
+    liq = _try('okx 청산', lambda: okx_liq_musd(now))
+    if now_inputs and liq is not None:
+        now_inputs = {**now_inputs, 'long_liq_1h_musd': liq['long'], 'short_liq_1h_musd': liq['short']}
     seed = [] if has_history else seed_expect_history([s for s in (binance, bybit, okx) if s])
     return now_inputs, seed
 
@@ -352,7 +387,9 @@ def build(prev: dict | None, now: datetime, chg_24h: float, chg_1h: float, trend
     expect_hist = expect_history if expect_history is not None else ((prev or {}).get('expect_history') or [])
     up = (extra_inputs or {}).get('expect_up_pct')
     if up is not None:
-        expect_hist = expect_hist[-(EXPECT_KEEP - 1):] + [{'t': now.isoformat(), 'up': up}]
+        mark = {f'liq_{side}': v for side in ('long', 'short')
+                if (v := (extra_inputs or {}).get(f'{side}_liq_1h_musd')) is not None and v >= LIQ_MARK_MUSD}
+        expect_hist = expect_hist[-(EXPECT_KEEP - 1):] + [{'t': now.isoformat(), 'up': up, **mark}]
     day = now.astimezone(KST).date().isoformat()
     daily = merge_daily((prev or {}).get('daily') or {}, day, key)
     detail = merge_detail((prev or {}).get('daily_detail') or {}, day,
@@ -433,7 +470,7 @@ def main() -> int:
     community_neg = negative_pct({k: mood.get(f'community_{k}_count', 0) for k in ('negative', 'positive', 'neutral')})
     prev = load_json(OUT_PATH)
     old_hist = (prev or {}).get('expect_history') or []
-    expect, seed = expectation_inputs(bool(old_hist))
+    expect, seed = expectation_inputs(bool(old_hist), now)
     extra.update(expect)
     out = build(prev, now, chg_24h, chg_1h, trend, neg_pct, volume_ratio, extra, community_neg, old_hist or seed)
     write_atomic(OUT_PATH, out)

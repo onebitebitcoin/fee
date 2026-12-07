@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activityOpacity, expectScale, activityWord, kstToday, monthGrid, newsShares, priceBar, pricePos, shiftMonth, skyEffects, WEATHER_META, WEATHER_ORDER } from './weather';
+import { activityOpacity, expectScale, liqMarks, activityWord, kstToday, monthGrid, newsShares, priceBar, pricePos, shiftMonth, skyEffects, WEATHER_META, WEATHER_ORDER } from './weather';
 
 describe('weather', () => {
   it('날씨가 궂을수록 비가 많고, 뇌우·폭풍만 번개가 친다', () => {
@@ -66,5 +66,15 @@ describe('expectScale', () => {
     expect(s.ys[1]).toBeCloseTo(0.25);
     expect(expectScale([]).ys).toEqual([]);
     expect(expectScale([99.5]).hi).toBe(100);
+  });
+});
+
+describe('liqMarks', () => {
+  it('대규모 청산이 있는 시각만 고르고, 양쪽이 모두 크면 큰 쪽을 남긴다', () => {
+    const h = [{ t: 'a', up: 70 }, { t: 'b', up: 68, liq_long: 12 }, { t: 'c', up: 71, liq_long: 11, liq_short: 15 }];
+    expect(liqMarks(h)).toEqual([
+      { i: 1, t: 'b', side: 'long', musd: 12 },
+      { i: 2, t: 'c', side: 'short', musd: 15 },
+    ]);
   });
 });

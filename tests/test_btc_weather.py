@@ -170,3 +170,18 @@ def test_build_appends_expectation_point_without_touching_judgment():
     assert out['inputs']['expect_up_pct'] == 69.0
     later = wx.build(out, NOW + timedelta(hours=1), -1.0, 0.0, -1, 40.0, 1.0)
     assert later['expect_history'] == out['expect_history']               # 기대감이 없으면 기록을 그대로 둔다
+
+
+def test_liquidation_splits_long_short_in_last_hour_and_marks_big_hours():
+    since = 1_000_000
+    details = [{'posSide': 'long', 'sz': '100', 'bkPx': '50000', 'ts': str(since + 5)},   # 100 × 0.01 × 5만 = 5만 달러
+               {'posSide': 'short', 'sz': '20', 'bkPx': '50000', 'ts': str(since + 5)},
+               {'posSide': 'long', 'sz': '100', 'bkPx': '50000', 'ts': str(since - 5)}]  # 1시간보다 오래됨
+    assert wx.liq_usd(details, since) == {'long': 50000.0, 'short': 10000.0}
+    ex = lambda lg, sh: {'expect_up_pct': 69.0, 'long_liq_1h_musd': lg, 'short_liq_1h_musd': sh}  # noqa: E731
+    down = wx.build(None, NOW, -1.0, 0.0, -1, 40.0, 1.0, ex(12.5, 1.0))['expect_history'][-1]
+    up = wx.build(None, NOW, -1.0, 0.0, -1, 40.0, 1.0, ex(1.0, 15.0))['expect_history'][-1]
+    calm = wx.build(None, NOW, -1.0, 0.0, -1, 40.0, 1.0, ex(2.0, 1.0))
+    assert down['liq_long'] == 12.5 and 'liq_short' not in down
+    assert up['liq_short'] == 15.0 and 'liq_long' not in up
+    assert 'liq_long' not in calm['expect_history'][-1] and calm['inputs']['long_liq_1h_musd'] == 2.0

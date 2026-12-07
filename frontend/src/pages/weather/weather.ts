@@ -1,5 +1,5 @@
 // 비트코인 기상도: 날씨별 하늘 색·효과 수, 애니메이션 요소 위치, 달력 격자. 화면 컴포넌트는 이 값만 그린다.
-import type { WeatherKey } from '../../types';
+import type { ExpectPoint, WeatherKey } from '../../types';
 
 export interface WeatherMeta {
   name: string;
@@ -145,4 +145,16 @@ export function expectScale(values: number[]): ExpectScale {
   const lo = Math.max(0, Math.floor((Math.min(...values) - 2) / 5) * 5);
   const hi = Math.min(100, Math.ceil((Math.max(...values) + 2) / 5) * 5);
   return { lo, hi, ys: values.map(v => (hi - v) / (hi - lo)) };
+}
+
+export interface LiqMark { i: number; t: string; side: 'long' | 'short'; musd: number }
+
+/** 차트에 표시할 대규모 청산. 롱 청산은 가격을 끌어내린 큰 하락, 숏 청산은 밀어올린 큰 상승이다.
+ *  같은 시각에 양쪽이 모두 크면 금액이 큰 쪽만 표시한다. */
+export function liqMarks(history: ExpectPoint[]): LiqMark[] {
+  return history.flatMap((p, i): LiqMark[] => {
+    const lg = p.liq_long ?? 0, sh = p.liq_short ?? 0;
+    if (!lg && !sh) return [];
+    return [lg >= sh ? { i, t: p.t, side: 'long', musd: lg } : { i, t: p.t, side: 'short', musd: sh }];
+  });
 }
