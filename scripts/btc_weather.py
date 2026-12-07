@@ -42,12 +42,6 @@ MIN_RATED_ITEMS = 30          # 부정·긍정으로 분류된 글이 이보다 
 CAFE_MAX_AGE = timedelta(hours=8)
 STORM_AFTER = timedelta(hours=24)  # 뇌우 조건이 이만큼 이어지면 폭풍
 HISTORY_KEEP = 72
-COINNESS_URL = 'https://api.coinness.com/feed/v1/breaking-news?languageCode=ko&limit=30'
-READER_MIN_VOTES = 500      # 독자 투표가 이보다 적으면 하락 비율을 쓰지 않는다
-READER_KEEP = 24 * 7        # 평소 하락 비율을 내는 매시간 기록(7일)
-READER_MIN_BASE = 24        # 평소 값을 정하려면 하루치 기록이 있어야 한다
-READER_NEUTRAL = 35.0       # 평소와 같을 때 판정에 넣는 값(뉴스가 없을 때 쓰는 중간값과 같다)
-READER_SCALE = 2.0          # 평소보다 하락 투표가 1%p 많으면 부정 비율을 2%p 올린다
 DAILY_KEEP = 400
 KST = timezone(timedelta(hours=9))
 KEY_LEVEL = {k: i for i, (k, _) in enumerate(WEATHERS)}
@@ -97,9 +91,9 @@ def next_state(prev: dict | None, raw: int, now: datetime, emergency: bool) -> d
     return {'level': level, 'pending': target, 'severe_since': severe_since}
 
 
-def combined_negative(*pcts: float | None) -> float | None:
-    """판정에 쓰는 부정 비율: 뉴스·커뮤니티·코인니스 독자 투표 부정 비율을 같은 비중으로 평균한다. 모두 없으면 None."""
-    vals = [v for v in pcts if v is not None]
+def combined_negative(news_pct: float | None, community_pct: float | None) -> float | None:
+    """판정에 쓰는 부정 비율: 뉴스와 커뮤니티 부정 비율을 같은 비중으로 평균한다. 둘 다 없으면 None."""
+    vals = [v for v in (news_pct, community_pct) if v is not None]
     return sum(vals) / len(vals) if vals else None
 
 
@@ -114,7 +108,7 @@ def reason_text(chg_24h: float, trend_state: int, neg_pct: float | None, volume_
 
 # ── 입력 모으기 ────────────────────────────────────────────────
 
-def fetch_json(url: str) -> dict | list:
+def fetch_json(url: str) -> dict:
     # 기본 Python-urllib User-Agent 는 Cloudflare 가 403 으로 막는다
     req = urllib.request.Request(url, headers={'User-Agent': 'fee-btc-weather/1.0'})
     with urllib.request.urlopen(req, timeout=30) as resp:
@@ -190,47 +184,6 @@ def cafe_volume_ratio(activity: dict | None, now: datetime) -> float | None:
     """최근 24시간 글 수 ÷ 7일 하루 평균."""
     totals = cafe_totals(activity, now)
     return None if totals is None else totals[0] / totals[1]
-
-
-def reader_votes(items: list[dict], now: datetime, hours: int = 24) -> dict[str, int] | None:
-    """코인니스 속보에 독자가 누른 상승(bull)·하락(bear) 투표를 최근 hours 시간만 합친다.
-    코인니스 자체 홍보 글(제목에 '코인니스')과 공지(categoryId 4)는 시장 의견이 아니라서 뺀다."""
-    since = now - timedelta(hours=hours)
-    picked = [i for i in items
-              if '코인니스' not in (i.get('title') or '') and i.get('categoryId') != 4
-              and datetime.fromisoformat(i['publishAt']) >= since]
-    if not picked:
-        return None
-    return {'bull': sum(int(i.get('bullCount') or 0) for i in picked),
-            'bear': sum(int(i.get('bearCount') or 0) for i in picked)}
-
-
-def reader_bear_pct(votes: dict[str, int] | None) -> float | None:
-    total = (votes or {}).get('bull', 0) + (votes or {}).get('bear', 0)
-    return None if total < READER_MIN_VOTES else round(votes['bear'] / total * 100, 1)
-
-
-def reader_baseline(history: list[dict]) -> float | None:
-    """지난 매시간 하락 비율의 평균. 독자 투표는 평소에도 상승 쪽으로 치우쳐 있어서(하락 30% 안팎) 이 값과 비교해야 한다."""
-    vals = [h['pct'] for h in history if h.get('pct') is not None]
-    return round(sum(vals) / len(vals), 1) if len(vals) >= READER_MIN_BASE else None
-
-
-def reader_negative(bear_pct: float | None, baseline: float | None) -> float | None:
-    """판정에 넣는 독자 부정 비율: 평소와 같으면 중간값, 평소보다 하락 투표가 많을수록 높아진다."""
-    if bear_pct is None or baseline is None:
-        return None
-    return round(min(100.0, max(0.0, READER_NEUTRAL + (bear_pct - baseline) * READER_SCALE)), 1)
-
-
-def reader_inputs(items: list[dict], now: datetime, history: list[dict]) -> dict:
-    votes = reader_votes(items, now)
-    if votes is None:
-        return {}
-    bear = reader_bear_pct(votes)
-    base = reader_baseline(history)
-    return {'reader_bull_count': votes['bull'], 'reader_bear_count': votes['bear'], 'reader_bear_pct': bear,
-            'reader_baseline_pct': base, 'reader_negative_pct': reader_negative(bear, base)}
 
 
 def load_json(path: Path) -> dict | None:
@@ -312,14 +265,11 @@ def mood_fields(community_neg_pct: float | None, combined_pct: float | None) -> 
 
 def build(prev: dict | None, now: datetime, chg_24h: float, chg_1h: float, trend: int,
           neg_pct: float | None, volume_ratio: float | None, extra_inputs: dict | None = None,
-          community_neg_pct: float | None = None, reader: dict | None = None) -> dict:
-    """neg_pct 는 뉴스 부정 비율, community_neg_pct 는 커뮤니티 부정 비율, reader 는 코인니스 독자 투표(reader_inputs).
-    판정은 세 부정 비율의 평균(combined_negative)으로 한다.
+          community_neg_pct: float | None = None) -> dict:
+    """neg_pct 는 뉴스 부정 비율, community_neg_pct 는 커뮤니티 부정 비율. 판정은 둘의 평균(combined_negative)으로 한다.
     extra_inputs: 화면 그래프용 원값(뉴스 감성별 개수, 커뮤니티 글 수·평균·분위기 개수)."""
     news_neg = neg_pct
-    reader = reader or {}
-    neg_pct = combined_negative(news_neg, community_neg_pct, reader.get('reader_negative_pct'))
-    extra_inputs = {**(extra_inputs or {}), **reader}
+    neg_pct = combined_negative(news_neg, community_neg_pct)
     raw = raw_level(chg_24h, trend, neg_pct, volume_ratio)
     emergency = chg_1h <= -5 or chg_24h <= -10
     state = next_state(prev.get('state') if prev else None, raw, now, emergency)
@@ -328,9 +278,6 @@ def build(prev: dict | None, now: datetime, chg_24h: float, chg_1h: float, trend
              'neg': None if neg_pct is None else round(neg_pct, 1),
              'vol': None if volume_ratio is None else round(volume_ratio, 2)}
     history = ((prev or {}).get('history') or [])[-(HISTORY_KEEP - 1):] + [point]
-    reader_history = (prev or {}).get('reader_history') or []
-    if reader.get('reader_bear_pct') is not None:
-        reader_history = reader_history[-(READER_KEEP - 1):] + [{'t': now.isoformat(), 'pct': reader['reader_bear_pct']}]
     day = now.astimezone(KST).date().isoformat()
     daily = merge_daily((prev or {}).get('daily') or {}, day, key)
     detail = merge_detail((prev or {}).get('daily_detail') or {}, day,
@@ -343,8 +290,7 @@ def build(prev: dict | None, now: datetime, chg_24h: float, chg_1h: float, trend
                    'news_negative_pct': None if news_neg is None else round(news_neg, 1),
                    'community_volume_ratio': None if volume_ratio is None else round(volume_ratio, 2),
                    **(extra_inputs or {}), **mood_fields(community_neg_pct, neg_pct)},
-        'state': state, 'history': history, 'reader_history': reader_history,
-        'daily': daily, 'daily_detail': detail,
+        'state': state, 'history': history, 'daily': daily, 'daily_detail': detail,
     }
 
 
@@ -409,13 +355,7 @@ def main() -> int:
     mood = cafe_sentiment(activity, now)
     extra.update(mood)
     community_neg = negative_pct({k: mood.get(f'community_{k}_count', 0) for k in ('negative', 'positive', 'neutral')})
-    prev = load_json(OUT_PATH)
-    try:
-        reader = reader_inputs(fetch_json(COINNESS_URL), now, (prev or {}).get('reader_history') or [])
-    except Exception as exc:  # 코인니스는 비공개 API 라 바뀔 수 있다. 실패하면 독자 투표 없이 판정한다
-        log.warning('코인니스 독자 투표 입력 실패, 투표 없이 판정: %s', exc)
-        reader = {}
-    out = build(prev, now, chg_24h, chg_1h, trend, neg_pct, volume_ratio, extra, community_neg, reader)
+    out = build(load_json(OUT_PATH), now, chg_24h, chg_1h, trend, neg_pct, volume_ratio, extra, community_neg)
     write_atomic(OUT_PATH, out)
     log.info('기상도 %s (%s) 저장', out['name'], out['reason'])
     return 0

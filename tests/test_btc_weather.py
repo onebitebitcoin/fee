@@ -141,39 +141,3 @@ def test_community_mood_counts_equally_with_news_in_judgment():
     assert moody['inputs']['community_negative_pct'] == 60.0 and moody['inputs']['negative_pct'] == 50.0
     assert moody['daily_detail']['2026-12-06']['negative_pct'] == 50.0
     assert moody['history'][-1]['neg'] == 50.0
-
-
-def _cn(title: str, at: str, bull: int, bear: int, cat: int = 2) -> dict:
-    return {'title': title, 'publishAt': at, 'bullCount': bull, 'bearCount': bear, 'categoryId': cat}
-
-
-def test_reader_votes_skip_promos_notices_and_old_items():
-    items = [_cn('BTC $45,000 상회', '2026-12-06T11:00:00+09:00', 300, 100),
-             _cn('모건스탠리, BTC 추가 매입', '2026-12-06T10:00:00+09:00', 200, 100, cat=6),
-             _cn('코인니스 주간 에어드롭', '2026-12-06T09:00:00+09:00', 900, 900, cat=6),   # 자체 홍보
-             _cn('코인니스 뉴스 제공 시간 안내', '2026-12-06T08:00:00+09:00', 50, 50, cat=4),  # 공지
-             _cn('어제 기사', '2026-12-05T10:00:00+09:00', 10, 900)]                         # 24시간 밖
-    assert wx.reader_votes(items, NOW) == {'bull': 500, 'bear': 200}
-    assert wx.reader_votes([], NOW) is None
-    assert wx.reader_bear_pct({'bull': 500, 'bear': 200}) == round(200 / 700 * 100, 1)
-    assert wx.reader_bear_pct({'bull': 100, 'bear': 50}) is None     # 500표 미만은 쓰지 않는다
-
-
-def test_reader_mood_counts_only_against_its_usual_level():
-    assert wx.reader_baseline([{'pct': 30.0}] * 10) is None             # 하루치(24개)가 쌓이기 전
-    assert wx.reader_baseline([{'pct': 28.0}] * 12 + [{'pct': 32.0}] * 12) == 30.0
-    assert wx.reader_negative(30.0, 30.0) == 35.0                        # 평소와 같으면 중간값
-    assert wx.reader_negative(40.0, 30.0) == 55.0                        # 평소보다 10%p 높으면 부정 쪽
-    assert wx.reader_negative(40.0, None) is None
-    assert wx.combined_negative(50.0, 60.0, 40.0) == 50.0
-
-
-def test_build_records_reader_votes_and_uses_them_in_judgment():
-    reader = {'reader_bull_count': 600, 'reader_bear_count': 400, 'reader_bear_pct': 40.0,
-              'reader_baseline_pct': 30.0, 'reader_negative_pct': 55.0}
-    out = wx.build(None, NOW, -1.0, 0.0, -1, 40.0, 1.0, None, 40.0, reader)
-    assert out['inputs']['negative_pct'] == 45.0 and out['key'] == 'rain'   # (40+40+55)/3
-    assert out['inputs']['reader_bull_count'] == 600
-    assert out['reader_history'] == [{'t': NOW.isoformat(), 'pct': 40.0}]
-    again = wx.build(out, NOW + timedelta(hours=1), -1.0, 0.0, -1, 40.0, 1.0, None, 40.0, None)
-    assert again['reader_history'] == out['reader_history']                  # 투표가 없던 시각은 쌓지 않는다

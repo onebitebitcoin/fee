@@ -34,7 +34,7 @@ export const WEATHER_META: Record<WeatherKey, WeatherMeta> = {
 };
 
 /** 판정 기준. scripts/btc_weather.py 의 raw_level·next_state 와 같은 내용을 사람이 읽는 말로 적는다.
- *  부정 비율 = 뉴스·커뮤니티·코인니스 독자 투표 부정 비율의 평균(combined_negative). */
+ *  부정 비율 = 뉴스와 커뮤니티 부정 비율의 평균(combined_negative). */
 export const WEATHER_RULES: Record<WeatherKey, string> = {
   clear: '상승 추세이고 부정 비율 30% 미만, 또는 24시간 +5% 넘게 반등',
   partly: '상승 또는 혼조 추세, 부정 비율 40% 미만',
@@ -134,13 +134,4 @@ export function activityOpacity(ratio: number | null | undefined): number {
 /** 활성도 한 단어. 막대 아래 글자에 쓴다. */
 export function activityWord(ratio: number): string {
   return ratio >= 2 ? '매우 활발' : ratio >= 1.3 ? '활발' : ratio >= 0.8 ? '평소 수준' : '한산';
-}
-
-/** 독자 투표 막대 아래 오른쪽 문구. 독자 투표는 평소에도 상승 쪽으로 치우쳐 있어 평소 하락 비율과 함께 보여 준다. */
-export function readerNote(bearPct: number | null | undefined, baselinePct: number | null | undefined): string {
-  if (bearPct == null) return '투표 수 부족';
-  if (baselinePct == null) return '평소 값 모으는 중';
-  const diff = bearPct - baselinePct;
-  const word = Math.abs(diff) < 3 ? '평소 수준' : diff > 0 ? '평소보다 하락 많음' : '평소보다 상승 많음';
-  return `${word} · 평소 하락 ${baselinePct.toFixed(0)}%`;
 }
