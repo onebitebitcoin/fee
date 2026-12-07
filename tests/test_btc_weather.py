@@ -172,16 +172,31 @@ def test_build_appends_expectation_point_without_touching_judgment():
     assert later['expect_history'] == out['expect_history']               # 기대감이 없으면 기록을 그대로 둔다
 
 
-def test_liquidation_splits_long_short_in_last_hour_and_marks_big_hours():
+def test_okx_liquidation_splits_long_short_in_last_hour():
     since = 1_000_000
     details = [{'posSide': 'long', 'sz': '100', 'bkPx': '50000', 'ts': str(since + 5)},   # 100 × 0.01 × 5만 = 5만 달러
                {'posSide': 'short', 'sz': '20', 'bkPx': '50000', 'ts': str(since + 5)},
                {'posSide': 'long', 'sz': '100', 'bkPx': '50000', 'ts': str(since - 5)}]  # 1시간보다 오래됨
     assert wx.liq_usd(details, since) == {'long': 50000.0, 'short': 10000.0}
-    ex = lambda lg, sh: {'expect_up_pct': 69.0, 'long_liq_1h_musd': lg, 'short_liq_1h_musd': sh}  # noqa: E731
-    down = wx.build(None, NOW, -1.0, 0.0, -1, 40.0, 1.0, ex(12.5, 1.0))['expect_history'][-1]
-    up = wx.build(None, NOW, -1.0, 0.0, -1, 40.0, 1.0, ex(1.0, 15.0))['expect_history'][-1]
-    calm = wx.build(None, NOW, -1.0, 0.0, -1, 40.0, 1.0, ex(2.0, 1.0))
-    assert down['liq_long'] == 12.5 and 'liq_short' not in down
-    assert up['liq_short'] == 15.0 and 'liq_long' not in up
-    assert 'liq_long' not in calm['expect_history'][-1] and calm['inputs']['long_liq_1h_musd'] == 2.0
+
+
+def test_oi_drop_with_price_move_marks_liquidation_side():
+    h = wx.HOUR_MS
+    oi = [{'timestamp': i * h, 'sumOpenInterestValue': v} for i, v in enumerate(['1e10', '9.6e9', '9.6e9', '9.2e9', '9.0e9'])]
+    kl = [[0, '100', '0', '0', '95.7'],      # OI -4%, 가격 -4.3% → 롱 청산 400M
+          [h, '100', '0', '0', '99.5'],      # OI 그대로 → 표시 없음
+          [2 * h, '100', '0', '0', '102'],   # OI -4.2%, 가격 +2% → 숏 청산
+          [3 * h, '100', '0', '0', '100.2']]  # OI -2.2% → 기준 미만
+    marks = wx.oi_liq_marks(oi, kl)
+    assert marks == {0: {'liq_long': 400}, 2 * h: {'liq_short': 400}}
+
+
+def test_marks_attach_to_point_after_the_hour_and_replace_old_marks():
+    t0 = datetime(2026, 12, 4, 22, 0, tzinfo=timezone.utc)
+    ms = int(t0.timestamp() * 1000)
+    hist = [{'t': (t0 + timedelta(hours=1, minutes=5)).isoformat(), 'up': 70.0},   # 23:05 점 ← 22시 봉
+            {'t': (t0 + timedelta(hours=2)).isoformat(), 'up': 69.0, 'liq_short': 12}]
+    out = wx.mark_expect_history(hist, {ms: {'liq_long': 331}})
+    assert out == [{**hist[0], 'liq_long': 331}, {'t': hist[1]['t'], 'up': 69.0}]
+    built = wx.build(None, NOW, -1.0, 0.0, -1, 40.0, 1.0, {'expect_up_pct': 69.0}, None, hist, None)
+    assert built['expect_history'][1]['liq_short'] == 12                       # 조회 실패면 이전 표시를 둔다

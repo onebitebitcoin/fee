@@ -71,10 +71,14 @@ describe('expectScale', () => {
 
 describe('liqMarks', () => {
   it('대규모 청산이 있는 시각만 고르고, 양쪽이 모두 크면 큰 쪽을 남긴다', () => {
-    const h = [{ t: 'a', up: 70 }, { t: 'b', up: 68, liq_long: 12 }, { t: 'c', up: 71, liq_long: 11, liq_short: 15 }];
+    const h = [
+      { t: '2026-12-05T00:05:00.000Z', up: 70 },
+      { t: '2026-12-05T01:05:00.000Z', up: 68, liq_long: 331 },
+      { t: '2026-12-05T02:05:00.000Z', up: 71, liq_long: 110, liq_short: 150 },
+    ];
     expect(liqMarks(h)).toEqual([
-      { i: 1, t: 'b', side: 'long', musd: 12 },
-      { i: 2, t: 'c', side: 'short', musd: 15 },
+      { i: 1, t: '2026-12-05T00:05:00.000Z', side: 'long', musd: 331 },   // 표시 시각은 직전 봉 시작
+      { i: 2, t: '2026-12-05T01:05:00.000Z', side: 'short', musd: 150 },
     ]);
   });
 });

@@ -150,11 +150,13 @@ export function expectScale(values: number[]): ExpectScale {
 export interface LiqMark { i: number; t: string; side: 'long' | 'short'; musd: number }
 
 /** 차트에 표시할 대규모 청산. 롱 청산은 가격을 끌어내린 큰 하락, 숏 청산은 밀어올린 큰 상승이다.
- *  같은 시각에 양쪽이 모두 크면 금액이 큰 쪽만 표시한다. */
+ *  같은 시각에 양쪽이 모두 크면 금액이 큰 쪽만 표시한다.
+ *  기록 점은 직전 1시간 봉의 청산을 담으므로, t 는 그 봉이 시작한 시각(점 시각 - 1시간)이다. */
 export function liqMarks(history: ExpectPoint[]): LiqMark[] {
   return history.flatMap((p, i): LiqMark[] => {
     const lg = p.liq_long ?? 0, sh = p.liq_short ?? 0;
     if (!lg && !sh) return [];
-    return [lg >= sh ? { i, t: p.t, side: 'long', musd: lg } : { i, t: p.t, side: 'short', musd: sh }];
+    const t = new Date(Date.parse(p.t) - 3_600_000).toISOString();
+    return [lg >= sh ? { i, t, side: 'long', musd: lg } : { i, t, side: 'short', musd: sh }];
   });
 }

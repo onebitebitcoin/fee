@@ -10,8 +10,10 @@
 4. 시장 기대감(화면에만 보이고 판정에는 쓰지 않는다): CoinGecko '오늘 비트코인 기분' 투표의 상승 비율과
    바이낸스·바이빗·OKX 선물의 롱 계정 비율을 '오른다'로 보고 평균한다. 매시간 expect_history 에 7일치를 남기고,
    기록이 없으면 거래소 3곳의 지난 7일 1시간 비율로 채운다(CoinGecko 는 지난 값을 주지 않는다).
-   OKX 공개 청산 기록(최근 반나절만 제공)으로 지난 1시간 롱·숏 강제청산 금액을 재서, 한쪽이 LIQ_MARK_MUSD 이상이면
-   그 시각 기록에 liq_long / liq_short(백만 달러)를 붙인다. 차트는 롱 청산을 큰 하락, 숏 청산을 큰 상승으로 표시한다.
+   대규모 청산은 바이낸스 BTCUSDT 선물의 1시간 미결제약정(OI)이 OI_DROP_PCT% 넘게 줄고 가격이 PRICE_MOVE_PCT% 넘게
+   움직인 시각으로 본다(포지션이 한꺼번에 강제로 닫히면 OI 가 급감한다). 바이낸스는 지난 30일 OI 를 주므로 매시간
+   기록 7일치 전체에 liq_long(가격 하락) / liq_short(가격 상승)를 다시 붙인다. 값은 줄어든 OI(백만 달러)다.
+   OKX 공개 청산 기록(최근 반나절만 제공)으로 잰 지난 1시간 롱·숏 청산 금액은 화면 설명에만 쓴다.
 
 판정은 날씨 6단계(맑음~폭풍)다. 날씨가 시간마다 들쭉날쭉하지 않도록
 같은 판정이 두 번 연속 나와야 한 단계씩 움직인다. 1시간 -5% 이하 또는 24시간 -10% 이하 급락은 바로 반영한다.
@@ -56,7 +58,11 @@ OKX_URL = 'https://www.okx.com/api/v5/rubik/stat/contracts/long-short-account-ra
 OKX_LIQ_URL = 'https://www.okx.com/api/v5/public/liquidation-orders?instType=SWAP&uly=BTC-USDT&state=filled&limit=100'
 OKX_CONTRACT_BTC = 0.01       # BTC-USDT-SWAP 계약 1개 = 0.01 BTC
 LIQ_MAX_PAGES = 60            # 한 시간치를 읽을 때 넘기는 쪽 수 상한(평소 한 시간은 4쪽 안팎)
-LIQ_MARK_MUSD = 10.0          # OKX 한 곳에서 1시간 한쪽 청산이 이 금액(백만 달러) 이상이면 대규모로 표시한다(평소 1~3)
+BINANCE_OI_URL = 'https://fapi.binance.com/futures/data/openInterestHist?symbol=BTCUSDT&period=1h&limit={n}'
+BINANCE_KLINE_URL = 'https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1h&limit={n}'
+OI_DROP_PCT = 3.0             # 1시간에 OI 가 이만큼(%) 넘게 줄면 대규모 청산으로 본다(평소 ±1% 안팎)
+PRICE_MOVE_PCT = 1.0          # 그 시간 가격이 이만큼(%) 넘게 움직여야 한다. 내리면 롱 청산, 오르면 숏 청산
+HOUR_MS = 3_600_000
 DAILY_KEEP = 400
 KST = timezone(timedelta(hours=9))
 KEY_LEVEL = {k: i for i, (k, _) in enumerate(WEATHERS)}
@@ -268,6 +274,41 @@ def okx_liq_musd(now: datetime) -> dict[str, float]:
     return {k: round(v / 1e6, 1) for k, v in total.items()}
 
 
+def oi_liq_marks(oi_rows: list[dict], klines: list[list]) -> dict[int, dict]:
+    """{1시간 봉 시작(ms): {'liq_long' 또는 'liq_short': 줄어든 OI(백만 달러)}}.
+    봉 시작 시각의 OI 와 1시간 뒤 OI 를 비교한다. 가격이 내렸으면 롱, 올랐으면 숏이 청산된 것으로 본다."""
+    oi = {int(r['timestamp']): float(r['sumOpenInterestValue']) for r in oi_rows}
+    out = {}
+    for k in klines:
+        t, o, c = int(k[0]), float(k[1]), float(k[4])
+        before, after = oi.get(t), oi.get(t + HOUR_MS)
+        if not before or after is None or not o:
+            continue
+        drop_pct, move_pct = (before - after) / before * 100, (c - o) / o * 100
+        if drop_pct >= OI_DROP_PCT and abs(move_pct) >= PRICE_MOVE_PCT:
+            out[t] = {'liq_long' if move_pct < 0 else 'liq_short': round((before - after) / 1e6)}
+    return out
+
+
+def mark_expect_history(hist: list[dict], marks: dict[int, dict]) -> list[dict]:
+    """기록마다 직전 1시간 봉의 청산 표시를 새로 붙인다. 점의 시각을 정시로 내린 뒤 1시간 앞 봉을 본다."""
+    out = []
+    for p in hist:
+        base = {k: v for k, v in p.items() if not k.startswith('liq_')}
+        try:
+            ms = int(datetime.fromisoformat(p['t']).timestamp() * 1000) // HOUR_MS * HOUR_MS
+        except (KeyError, TypeError, ValueError):
+            out.append(base)
+            continue
+        out.append({**base, **marks.get(ms - HOUR_MS, {})})
+    return out
+
+
+def binance_liq_marks() -> dict[int, dict]:
+    n = EXPECT_KEEP + 2
+    return oi_liq_marks(fetch_json(BINANCE_OI_URL.format(n=n)), fetch_json(BINANCE_KLINE_URL.format(n=n)))
+
+
 def _try(name: str, fn):
     try:
         return fn()
@@ -370,10 +411,12 @@ def mood_fields(community_neg_pct: float | None, combined_pct: float | None) -> 
 
 def build(prev: dict | None, now: datetime, chg_24h: float, chg_1h: float, trend: int,
           neg_pct: float | None, volume_ratio: float | None, extra_inputs: dict | None = None,
-          community_neg_pct: float | None = None, expect_history: list[dict] | None = None) -> dict:
+          community_neg_pct: float | None = None, expect_history: list[dict] | None = None,
+          liq_marks: dict[int, dict] | None = None) -> dict:
     """neg_pct 는 뉴스 부정 비율, community_neg_pct 는 커뮤니티 부정 비율. 판정은 둘의 평균(combined_negative)으로 한다.
     extra_inputs: 화면 그래프용 원값(뉴스 감성별 개수, 커뮤니티 글 수·평균·분위기 개수, 시장 기대감).
-    expect_history: 시장 기대감 기록(없으면 이전 파일의 기록). 지금 expect_up_pct 가 있으면 한 점을 더한다."""
+    expect_history: 시장 기대감 기록(없으면 이전 파일의 기록). 지금 expect_up_pct 가 있으면 한 점을 더한다.
+    liq_marks: oi_liq_marks 결과. 주면 기록 전체의 청산 표시를 다시 붙이고, 없으면(조회 실패) 이전 표시를 둔다."""
     news_neg = neg_pct
     neg_pct = combined_negative(news_neg, community_neg_pct)
     raw = raw_level(chg_24h, trend, neg_pct, volume_ratio)
@@ -387,9 +430,9 @@ def build(prev: dict | None, now: datetime, chg_24h: float, chg_1h: float, trend
     expect_hist = expect_history if expect_history is not None else ((prev or {}).get('expect_history') or [])
     up = (extra_inputs or {}).get('expect_up_pct')
     if up is not None:
-        mark = {f'liq_{side}': v for side in ('long', 'short')
-                if (v := (extra_inputs or {}).get(f'{side}_liq_1h_musd')) is not None and v >= LIQ_MARK_MUSD}
-        expect_hist = expect_hist[-(EXPECT_KEEP - 1):] + [{'t': now.isoformat(), 'up': up, **mark}]
+        expect_hist = expect_hist[-(EXPECT_KEEP - 1):] + [{'t': now.isoformat(), 'up': up}]
+    if liq_marks is not None:
+        expect_hist = mark_expect_history(expect_hist, liq_marks)
     day = now.astimezone(KST).date().isoformat()
     daily = merge_daily((prev or {}).get('daily') or {}, day, key)
     detail = merge_detail((prev or {}).get('daily_detail') or {}, day,
@@ -472,7 +515,8 @@ def main() -> int:
     old_hist = (prev or {}).get('expect_history') or []
     expect, seed = expectation_inputs(bool(old_hist), now)
     extra.update(expect)
-    out = build(prev, now, chg_24h, chg_1h, trend, neg_pct, volume_ratio, extra, community_neg, old_hist or seed)
+    marks = _try('바이낸스 OI 청산', binance_liq_marks)
+    out = build(prev, now, chg_24h, chg_1h, trend, neg_pct, volume_ratio, extra, community_neg, old_hist or seed, marks)
     write_atomic(OUT_PATH, out)
     log.info('기상도 %s (%s) 저장', out['name'], out['reason'])
     return 0
