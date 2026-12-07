@@ -1,4 +1,5 @@
-// 비트코인 기상도 페이지(/weather). 위쪽은 하늘과 날씨를 정한 지표 그래프, 아래쪽은 날짜별 날씨 달력(월별 — 기본 / 올해 12달).
+// 비트코인 기상도 페이지(/weather). 위쪽은 하늘과 날씨를 정한 지표 그래프, 가운데는 시장 기대감(판정에 쓰지 않음),
+// 아래쪽은 날짜별 날씨 달력(월별 — 기본 / 올해 12달).
 // 달력 날짜를 누르면 위쪽 하늘과 그래프가 그날(가장 궂었던 시각) 것으로 바뀌고, '지금 날씨 보기'로 돌아온다.
 // 판정 기준과 그래프 계산 방식은 물음표 버튼을 눌러야 펼쳐진다.
 import { useState } from 'react';
@@ -6,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowCounterClockwise, CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { BoardLayout } from '../board/BoardLayout';
 import type { BtcWeatherResponse, WeatherInputs, WeatherKey } from '../../types';
+import { ExpectCard } from './ExpectCard';
 import { HelpSection } from './HelpToggle';
 import { useBtcWeather } from './WeatherBanner';
 import { IndicatorNumbers, WeatherIndicators } from './WeatherIndicators';
@@ -42,6 +44,7 @@ export default function WeatherPage() {
       ) : (
         <>
           <WeatherSummary view={viewOf(data, picked && data.daily[picked] ? picked : null)} onReset={picked ? () => pick(null) : null} />
+          <ExpectCard inputs={data.inputs} history={data.expect_history ?? []} />
           <WeatherCalendar daily={data.daily} picked={picked} onPick={pick} />
         </>
       )}

@@ -91,10 +91,12 @@ def test_load_weather_flags_stale_filters_daily_and_rejects_bad_files(tmp_path):
                              'generated_at': (NOW - timedelta(hours=4)).isoformat(),
                              'daily': {'2026-11-08': 'storm', '2026-11-07': 'bogus'},
                              'daily_detail': {'2026-11-08': {'key': 'storm', 'change_24h_pct': -14.8}, '2026-11-07': {'key': 'x'}},
-                             'history': [{'t': NOW.isoformat(), 'key': 'storm', 'neg': 54.0}, {'key': 'bad'}]}))
+                             'history': [{'t': NOW.isoformat(), 'key': 'storm', 'neg': 54.0}, {'key': 'bad'}],
+                             'expect_history': [{'t': NOW.isoformat(), 'up': 71.5}, {'t': 'x', 'up': None}]}))
     w = btc_weather.load_weather(p, NOW)
     assert w['stale'] is True and w['daily'] == {'2026-11-08': 'storm'} and w['name'] == '폭풍'
     assert list(w['daily_detail']) == ['2026-11-08'] and len(w['history']) == 1
+    assert w['expect_history'] == [{'t': NOW.isoformat(), 'up': 71.5}]
     assert btc_weather.load_weather(p, NOW - timedelta(hours=2))['stale'] is False
 
 

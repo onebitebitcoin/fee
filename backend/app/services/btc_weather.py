@@ -36,8 +36,11 @@ def load_weather(path: Path, now: datetime | None = None) -> dict:
     detail = {d: v for d, v in (data.get('daily_detail') or {}).items()
               if isinstance(v, dict) and v.get('key') in WEATHER_KEYS}
     history = [h for h in (data.get('history') or []) if isinstance(h, dict) and h.get('key') in WEATHER_KEYS]
+    expect = [{'t': str(h['t']), 'up': float(h['up'])} for h in (data.get('expect_history') or [])
+              if isinstance(h, dict) and 't' in h and isinstance(h.get('up'), (int, float))]
     return {
         'key': data['key'], 'name': data.get('name', ''), 'reason': data.get('reason', ''),
         'generated_at': data['generated_at'], 'stale': now - generated > STALE_AFTER,
         'inputs': data.get('inputs') or {}, 'daily': daily, 'daily_detail': detail, 'history': history,
+        'expect_history': expect,
     }

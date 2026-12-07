@@ -135,3 +135,14 @@ export function activityOpacity(ratio: number | null | undefined): number {
 export function activityWord(ratio: number): string {
   return ratio >= 2 ? '매우 활발' : ratio >= 1.3 ? '활발' : ratio >= 0.8 ? '평소 수준' : '한산';
 }
+
+export interface ExpectScale { lo: number; hi: number; ys: number[] }
+
+/** 시장 기대감 차트의 세로 범위. 값이 65~75% 안팎에 몰려 있어 0~100 으로 그리면 평평하므로,
+ *  최솟값·최댓값에 2%p 여유를 두고 5 단위로 끊는다. ys 는 위쪽이 0, 아래쪽이 1 인 위치다. */
+export function expectScale(values: number[]): ExpectScale {
+  if (!values.length) return { lo: 0, hi: 100, ys: [] };
+  const lo = Math.max(0, Math.floor((Math.min(...values) - 2) / 5) * 5);
+  const hi = Math.min(100, Math.ceil((Math.max(...values) + 2) / 5) * 5);
+  return { lo, hi, ys: values.map(v => (hi - v) / (hi - lo)) };
+}

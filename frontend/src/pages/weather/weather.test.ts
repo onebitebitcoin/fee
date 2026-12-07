@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activityOpacity, activityWord, kstToday, monthGrid, newsShares, priceBar, pricePos, shiftMonth, skyEffects, WEATHER_META, WEATHER_ORDER } from './weather';
+import { activityOpacity, expectScale, activityWord, kstToday, monthGrid, newsShares, priceBar, pricePos, shiftMonth, skyEffects, WEATHER_META, WEATHER_ORDER } from './weather';
 
 describe('weather', () => {
   it('날씨가 궂을수록 비가 많고, 뇌우·폭풍만 번개가 친다', () => {
@@ -56,5 +56,15 @@ describe('활성도 진하기', () => {
     expect(activityOpacity(0)).toBe(0.3);
     expect(activityOpacity(null)).toBe(0.65);
     expect([0.5, 1, 1.5, 2.2].map(activityWord)).toEqual(['한산', '평소 수준', '활발', '매우 활발']);
+  });
+});
+
+describe('expectScale', () => {
+  it('값 범위에 여유를 두고 5 단위로 끊는다', () => {
+    const s = expectScale([68.8, 72.5, 70]);
+    expect([s.lo, s.hi]).toEqual([65, 75]);
+    expect(s.ys[1]).toBeCloseTo(0.25);
+    expect(expectScale([]).ys).toEqual([]);
+    expect(expectScale([99.5]).hi).toBe(100);
   });
 });

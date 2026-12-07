@@ -141,3 +141,32 @@ def test_community_mood_counts_equally_with_news_in_judgment():
     assert moody['inputs']['community_negative_pct'] == 60.0 and moody['inputs']['negative_pct'] == 50.0
     assert moody['daily_detail']['2026-12-06']['negative_pct'] == 50.0
     assert moody['history'][-1]['neg'] == 50.0
+
+
+def test_expectation_reads_long_and_up_votes_as_rising():
+    assert wx.binance_up([{'timestamp': 1, 'longAccount': '0.7253'}]) == {1: 72.53}
+    assert wx.bybit_up({'result': {'list': [{'timestamp': '2', 'buyRatio': '0.72'}]}}) == {2: 72.0}
+    assert round(wx.okx_up({'data': [['3', '3']]})[3], 1) == 75.0          # 롱:숏 = 3:1 이면 롱 75%
+    assert wx.latest({1: 60.0, 5: 70.0}) == 70.0 and wx.latest({}) is None
+    out = wx.expectation(68.8, 72.5, None, 70.0)
+    assert out['expect_up_pct'] == round((68.8 + 72.5 + 70.0) / 3, 1)
+    assert out['expect_bybit_long_pct'] is None
+    assert wx.expectation(None, None, None, None) == {}
+
+
+def test_seed_history_averages_exchanges_by_hour():
+    t0, t1 = 1796601600000, 1796605200000
+    seed = wx.seed_expect_history([{t0: 70.0, t1: 72.0}, {t1: 74.0}])
+    assert [p['up'] for p in seed] == [70.0, 73.0]
+    assert seed[0]['t'] == datetime.fromtimestamp(t0 / 1000, timezone.utc).isoformat()
+
+
+def test_build_appends_expectation_point_without_touching_judgment():
+    plain = wx.build(None, NOW, -1.0, 0.0, -1, 40.0, 1.0)
+    seed = [{'t': 'x', 'up': 71.0}]
+    out = wx.build(None, NOW, -1.0, 0.0, -1, 40.0, 1.0, {'expect_up_pct': 69.0}, None, seed)
+    assert out['key'] == plain['key'] and out['inputs']['negative_pct'] == plain['inputs']['negative_pct']
+    assert out['expect_history'] == [{'t': 'x', 'up': 71.0}, {'t': NOW.isoformat(), 'up': 69.0}]
+    assert out['inputs']['expect_up_pct'] == 69.0
+    later = wx.build(out, NOW + timedelta(hours=1), -1.0, 0.0, -1, 40.0, 1.0)
+    assert later['expect_history'] == out['expect_history']               # 기대감이 없으면 기록을 그대로 둔다

@@ -491,7 +491,10 @@ export interface BtcWeatherResponse {
   daily: Record<string, WeatherKey>;
   /** 한국 날짜 → 그날 가장 궂었던 시각의 판정 수치. 달력에서 날짜를 누르면 보여 준다 */
   daily_detail: Record<string, WeatherDayDetail>;
+  /** 시장 기대감(오른다 %) 매시간 기록, 최근 7일. 판정에는 쓰지 않는다 */
+  expect_history?: ExpectPoint[];
 }
+export interface ExpectPoint { t: string; up: number }
 /** 판정 수치. 값이 없으면 그 항목은 판정에 쓰지 않은 것이다(뉴스 분류 부족, 커뮤니티 파일 오래됨, 지난 날짜). */
 export interface WeatherInputs {
   change_24h_pct?: number; change_1h_pct?: number; trend_state?: number;
@@ -503,6 +506,9 @@ export interface WeatherInputs {
   community_negative_count?: number; community_positive_count?: number; community_neutral_count?: number;
   /** 판정에 쓴 부정 비율 = 뉴스·커뮤니티 부정 비율 평균(한쪽만 있으면 그 값) */
   negative_pct?: number | null; community_negative_pct?: number | null;
+  /** 시장 기대감: CoinGecko 상승 투표와 바이낸스·바이빗·OKX 롱 계정 비율(롱 = 오른다)의 평균. 판정에는 쓰지 않는다 */
+  expect_up_pct?: number; expect_vote_up_pct?: number | null; expect_binance_long_pct?: number | null;
+  expect_bybit_long_pct?: number | null; expect_okx_long_pct?: number | null;
 }
 export interface WeatherDayDetail extends WeatherInputs {
   key: WeatherKey;

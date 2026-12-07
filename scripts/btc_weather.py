@@ -7,6 +7,9 @@
 3. 커뮤니티: Mac 의 my-cafe 가 4시간마다 푸시하는 cafe_activity.json 의 최근 24시간 글 수 ÷ 7일 하루 평균과
    LLM 으로 분류한 글 분위기(부정 비율). 8시간 넘게 갱신되지 않았으면 커뮤니티 항목은 빼고 판정한다.
 판정에 쓰는 '부정 비율'은 뉴스와 커뮤니티 부정 비율의 평균이다(한쪽만 있으면 그쪽 값).
+4. 시장 기대감(화면에만 보이고 판정에는 쓰지 않는다): CoinGecko '오늘 비트코인 기분' 투표의 상승 비율과
+   바이낸스·바이빗·OKX 선물의 롱 계정 비율을 '오른다'로 보고 평균한다. 매시간 expect_history 에 7일치를 남기고,
+   기록이 없으면 거래소 3곳의 지난 7일 1시간 비율로 채운다(CoinGecko 는 지난 값을 주지 않는다).
 
 판정은 날씨 6단계(맑음~폭풍)다. 날씨가 시간마다 들쭉날쭉하지 않도록
 같은 판정이 두 번 연속 나와야 한 단계씩 움직인다. 1시간 -5% 이하 또는 24시간 -10% 이하 급락은 바로 반영한다.
@@ -42,6 +45,12 @@ MIN_RATED_ITEMS = 30          # 부정·긍정으로 분류된 글이 이보다 
 CAFE_MAX_AGE = timedelta(hours=8)
 STORM_AFTER = timedelta(hours=24)  # 뇌우 조건이 이만큼 이어지면 폭풍
 HISTORY_KEEP = 72
+EXPECT_KEEP = 24 * 7          # 시장 기대감 차트에 남기는 매시간 기록(7일)
+COINGECKO_URL = ('https://api.coingecko.com/api/v3/coins/bitcoin?localization=false&tickers=false'
+                 '&market_data=false&community_data=false&developer_data=false')
+BINANCE_URL = 'https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=1h&limit={n}'
+BYBIT_URL = 'https://api.bybit.com/v5/market/account-ratio?category=linear&symbol=BTCUSDT&period=1h&limit={n}'
+OKX_URL = 'https://www.okx.com/api/v5/rubik/stat/contracts/long-short-account-ratio?ccy=BTC&period=1H'
 DAILY_KEEP = 400
 KST = timezone(timedelta(hours=9))
 KEY_LEVEL = {k: i for i, (k, _) in enumerate(WEATHERS)}
@@ -108,7 +117,7 @@ def reason_text(chg_24h: float, trend_state: int, neg_pct: float | None, volume_
 
 # ── 입력 모으기 ────────────────────────────────────────────────
 
-def fetch_json(url: str) -> dict:
+def fetch_json(url: str) -> dict | list:
     # 기본 Python-urllib User-Agent 는 Cloudflare 가 403 으로 막는다
     req = urllib.request.Request(url, headers={'User-Agent': 'fee-btc-weather/1.0'})
     with urllib.request.urlopen(req, timeout=30) as resp:
@@ -184,6 +193,67 @@ def cafe_volume_ratio(activity: dict | None, now: datetime) -> float | None:
     """최근 24시간 글 수 ÷ 7일 하루 평균."""
     totals = cafe_totals(activity, now)
     return None if totals is None else totals[0] / totals[1]
+
+
+# ── 시장 기대감: 투표의 상승, 선물 롱 계정을 '오른다'로 본다 ─────────────────
+
+def binance_up(rows: list[dict]) -> dict[int, float]:
+    """바이낸스 롱 계정 비율(0~1) → {시각(ms): 롱 %}."""
+    return {int(r['timestamp']): float(r['longAccount']) * 100 for r in rows}
+
+
+def bybit_up(body: dict) -> dict[int, float]:
+    return {int(r['timestamp']): float(r['buyRatio']) * 100 for r in body['result']['list']}
+
+
+def okx_up(body: dict) -> dict[int, float]:
+    """OKX 는 롱÷숏 배수를 준다. 롱 % = 배수 ÷ (1 + 배수)."""
+    return {int(ts): float(r) / (1 + float(r)) * 100 for ts, r in body['data']}
+
+
+def latest(series: dict[int, float]) -> float | None:
+    return series[max(series)] if series else None
+
+
+def expectation(vote_up: float | None, binance: float | None, bybit: float | None, okx: float | None) -> dict:
+    """시장 기대감 입력. expect_up_pct 는 있는 값들의 평균이고, 모두 없으면 빈 dict."""
+    parts = {'expect_vote_up_pct': vote_up, 'expect_binance_long_pct': binance,
+             'expect_bybit_long_pct': bybit, 'expect_okx_long_pct': okx}
+    vals = [v for v in parts.values() if v is not None]
+    if not vals:
+        return {}
+    rounded = {k: None if v is None else round(v, 1) for k, v in parts.items()}
+    return {'expect_up_pct': round(sum(vals) / len(vals), 1), **rounded}
+
+
+def seed_expect_history(series: list[dict[int, float]]) -> list[dict]:
+    """기록이 없을 때 거래소들의 지난 1시간 비율을 시각별로 평균해 차트를 채운다."""
+    times = sorted({t for s in series for t in s})[-EXPECT_KEEP:]
+    out = []
+    for t in times:
+        vals = [s[t] for s in series if t in s]
+        out.append({'t': datetime.fromtimestamp(t / 1000, timezone.utc).isoformat(), 'up': round(sum(vals) / len(vals), 1)})
+    return out
+
+
+def _try(name: str, fn):
+    try:
+        return fn()
+    except Exception as exc:  # 출처 하나가 실패해도 나머지로 기대감을 낸다
+        log.warning('시장 기대감 %s 입력 실패: %s', name, exc)
+        return None
+
+
+def expectation_inputs(has_history: bool) -> tuple[dict, list[dict]]:
+    """(지금 기대감 입력, 기록이 없을 때 채울 지난 7일). 기록이 있으면 거래소는 마지막 1시간만 읽는다."""
+    n = 1 if has_history else EXPECT_KEEP
+    binance = _try('binance', lambda: binance_up(fetch_json(BINANCE_URL.format(n=n)))) or {}
+    bybit = _try('bybit', lambda: bybit_up(fetch_json(BYBIT_URL.format(n=n)))) or {}
+    okx = _try('okx', lambda: okx_up(fetch_json(OKX_URL))) or {}
+    vote = _try('coingecko', lambda: fetch_json(COINGECKO_URL).get('sentiment_votes_up_percentage'))
+    now_inputs = expectation(None if vote is None else float(vote), latest(binance), latest(bybit), latest(okx))
+    seed = [] if has_history else seed_expect_history([s for s in (binance, bybit, okx) if s])
+    return now_inputs, seed
 
 
 def load_json(path: Path) -> dict | None:
@@ -265,9 +335,10 @@ def mood_fields(community_neg_pct: float | None, combined_pct: float | None) -> 
 
 def build(prev: dict | None, now: datetime, chg_24h: float, chg_1h: float, trend: int,
           neg_pct: float | None, volume_ratio: float | None, extra_inputs: dict | None = None,
-          community_neg_pct: float | None = None) -> dict:
+          community_neg_pct: float | None = None, expect_history: list[dict] | None = None) -> dict:
     """neg_pct 는 뉴스 부정 비율, community_neg_pct 는 커뮤니티 부정 비율. 판정은 둘의 평균(combined_negative)으로 한다.
-    extra_inputs: 화면 그래프용 원값(뉴스 감성별 개수, 커뮤니티 글 수·평균·분위기 개수)."""
+    extra_inputs: 화면 그래프용 원값(뉴스 감성별 개수, 커뮤니티 글 수·평균·분위기 개수, 시장 기대감).
+    expect_history: 시장 기대감 기록(없으면 이전 파일의 기록). 지금 expect_up_pct 가 있으면 한 점을 더한다."""
     news_neg = neg_pct
     neg_pct = combined_negative(news_neg, community_neg_pct)
     raw = raw_level(chg_24h, trend, neg_pct, volume_ratio)
@@ -278,6 +349,10 @@ def build(prev: dict | None, now: datetime, chg_24h: float, chg_1h: float, trend
              'neg': None if neg_pct is None else round(neg_pct, 1),
              'vol': None if volume_ratio is None else round(volume_ratio, 2)}
     history = ((prev or {}).get('history') or [])[-(HISTORY_KEEP - 1):] + [point]
+    expect_hist = expect_history if expect_history is not None else ((prev or {}).get('expect_history') or [])
+    up = (extra_inputs or {}).get('expect_up_pct')
+    if up is not None:
+        expect_hist = expect_hist[-(EXPECT_KEEP - 1):] + [{'t': now.isoformat(), 'up': up}]
     day = now.astimezone(KST).date().isoformat()
     daily = merge_daily((prev or {}).get('daily') or {}, day, key)
     detail = merge_detail((prev or {}).get('daily_detail') or {}, day,
@@ -290,7 +365,8 @@ def build(prev: dict | None, now: datetime, chg_24h: float, chg_1h: float, trend
                    'news_negative_pct': None if news_neg is None else round(news_neg, 1),
                    'community_volume_ratio': None if volume_ratio is None else round(volume_ratio, 2),
                    **(extra_inputs or {}), **mood_fields(community_neg_pct, neg_pct)},
-        'state': state, 'history': history, 'daily': daily, 'daily_detail': detail,
+        'state': state, 'history': history, 'expect_history': expect_hist,
+        'daily': daily, 'daily_detail': detail,
     }
 
 
@@ -355,7 +431,11 @@ def main() -> int:
     mood = cafe_sentiment(activity, now)
     extra.update(mood)
     community_neg = negative_pct({k: mood.get(f'community_{k}_count', 0) for k in ('negative', 'positive', 'neutral')})
-    out = build(load_json(OUT_PATH), now, chg_24h, chg_1h, trend, neg_pct, volume_ratio, extra, community_neg)
+    prev = load_json(OUT_PATH)
+    old_hist = (prev or {}).get('expect_history') or []
+    expect, seed = expectation_inputs(bool(old_hist))
+    extra.update(expect)
+    out = build(prev, now, chg_24h, chg_1h, trend, neg_pct, volume_ratio, extra, community_neg, old_hist or seed)
     write_atomic(OUT_PATH, out)
     log.info('기상도 %s (%s) 저장', out['name'], out['reason'])
     return 0
