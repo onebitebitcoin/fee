@@ -17,7 +17,8 @@
 
 판정은 날씨 6단계(맑음~폭풍)다. 날씨가 시간마다 들쭉날쭉하지 않도록
 같은 판정이 두 번 연속 나와야 한 단계씩 움직인다. 1시간 -5% 이하 또는 24시간 -10% 이하 급락은 바로 반영한다.
-날짜(한국 시간)마다 그날 가장 궂었던 날씨를 daily 에, 그 시각의 판정 수치를 daily_detail 에 남겨 기상도 달력에 쓴다.
+날짜(한국 시간)마다 그날 마지막 판정(종가처럼)을 daily 에, 그 시각의 판정 수치를 daily_detail 에 남겨 기상도 달력에 쓴다.
+오늘 칸이 언제나 화면 위쪽의 현재 날씨와 같도록, 가장 궂었던 날씨 대신 마지막 판정을 쓴다(0.29.2).
 `--backfill N` 은 지난 N일의 daily 를 일봉 종가·50일 평균과 그날 뉴스 부정 비율로 채운다(커뮤니티 항목 없음).
 결과는 BTC_NOTE_DIR/btc_weather.json 에 원자적으로 쓴다. 컨테이너가 이 폴더를 읽기 전용으로 마운트한다.
 
@@ -65,7 +66,6 @@ PRICE_MOVE_PCT = 1.0          # 그 시간 가격이 이만큼(%) 넘게 움직�
 HOUR_MS = 3_600_000
 DAILY_KEEP = 400
 KST = timezone(timedelta(hours=9))
-KEY_LEVEL = {k: i for i, (k, _) in enumerate(WEATHERS)}
 
 log = logging.getLogger('btc_weather')
 
@@ -348,17 +348,13 @@ def write_atomic(path: Path, data: dict) -> None:
 
 
 def merge_daily(daily: dict, day: str, key: str) -> dict:
-    """그날 가장 궂었던 날씨를 남긴다. 오래된 날짜는 DAILY_KEEP 일까지만 둔다."""
-    cur = daily.get(day)
-    merged = {**daily, day: key if cur is None or KEY_LEVEL[key] > KEY_LEVEL[cur] else cur}
-    return dict(sorted(merged.items())[-DAILY_KEEP:])
+    """그날 마지막 판정을 남긴다(오늘 칸 = 현재 날씨). 오래된 날짜는 DAILY_KEEP 일까지만 둔다."""
+    return dict(sorted({**daily, day: key}.items())[-DAILY_KEEP:])
 
 
 def merge_detail(details: dict, day: str, snapshot: dict) -> dict:
-    """그날 가장 궂었던 시각의 수치를 남긴다. 같은 날씨가 다시 나오면 더 최근 수치로 바꾼다."""
-    cur = details.get(day)
-    keep = cur is not None and KEY_LEVEL[cur['key']] > KEY_LEVEL[snapshot['key']]
-    return dict(sorted({**details, day: cur if keep else snapshot}.items())[-DAILY_KEEP:])
+    """그날 마지막 판정 시각의 수치를 남긴다(merge_daily 와 같은 시각)."""
+    return dict(sorted({**details, day: snapshot}.items())[-DAILY_KEEP:])
 
 
 def daily_trend(closes: list[float], sma50: list[float | None], i: int) -> int:

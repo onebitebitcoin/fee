@@ -487,9 +487,9 @@ export interface BtcWeatherResponse {
   generated_at: string;
   stale: boolean;
   inputs: WeatherInputs;
-  /** 한국 날짜('2026-12-05') → 그날 가장 궂었던 날씨 */
+  /** 한국 날짜('2026-12-05') → 그날 마지막 판정 날씨(오늘은 현재 날씨와 같다) */
   daily: Record<string, WeatherKey>;
-  /** 한국 날짜 → 그날 가장 궂었던 시각의 판정 수치. 달력에서 날짜를 누르면 보여 준다 */
+  /** 한국 날짜 → 그날 마지막 판정 시각의 수치. 달력에서 날짜를 누르면 보여 준다 */
   daily_detail: Record<string, WeatherDayDetail>;
   /** 시장 기대감(오른다 %) 매시간 기록, 최근 7일. 판정에는 쓰지 않는다 */
   expect_history?: ExpectPoint[];

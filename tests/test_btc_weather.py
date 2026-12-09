@@ -41,14 +41,14 @@ def test_crash_jumps_immediately_and_long_thunder_becomes_storm():
     assert wx.next_state(later, wx.RAIN, NOW + timedelta(hours=26), emergency=False)['severe_since'] is None
 
 
-def test_build_writes_reason_history_and_worst_weather_of_the_day():
+def test_build_writes_reason_history_and_last_weather_of_the_day():
     out = wx.build(None, NOW, -14.8, -0.4, -1, 54.0, 2.1)
     assert (out['key'], out['name']) == ('thunder', '뇌우')
     assert out['reason'] == '24시간 -14.8% · 하락 추세 · 부정 비율 54% · 커뮤니티 글 평소 2.1배'
     assert out['daily'] == {'2026-12-06': 'thunder'}
     calmer = {**out, 'state': {'level': wx.RAIN, 'pending': wx.RAIN, 'severe_since': None}}
     again = wx.build(calmer, NOW + timedelta(hours=1), -4.0, 0.1, -1, 40.0, None)
-    assert again['key'] == 'rain' and again['daily'] == {'2026-12-06': 'thunder'}  # 그날 가장 궂었던 날씨를 남긴다
+    assert again['key'] == 'rain' and again['daily'] == {'2026-12-06': 'rain'}  # 오늘 칸은 현재 날씨와 같다
     assert len(again['history']) == 2
     assert again['history'][-1] == {'t': (NOW + timedelta(hours=1)).isoformat(), 'key': 'rain', 'chg': -4.0, 'neg': 40.0, 'vol': None}
 
@@ -97,12 +97,21 @@ def test_backfill_marks_second_thunder_day_as_storm_and_keeps_numbers():
     assert out['d2']['news_negative_count'] == 49 and out['d2']['at'] is None
 
 
-def test_daily_detail_keeps_the_worst_moment_of_the_day():
+def test_daily_detail_keeps_the_last_moment_of_the_day():
     out = wx.build(None, NOW, -8.0, -0.4, -1, 54.0, None)
     assert out['daily_detail']['2026-12-06']['key'] == 'thunder'
     calmer = {**out, 'state': {'level': wx.RAIN, 'pending': wx.RAIN, 'severe_since': None}}
     again = wx.build(calmer, NOW + timedelta(hours=1), -4.0, 0.1, -1, 40.0, None)
-    assert again['daily_detail']['2026-12-06']['change_24h_pct'] == -8.0  # 더 궂었던 시각의 수치를 남긴다
+    detail = again['daily_detail']['2026-12-06']
+    assert (detail['key'], detail['change_24h_pct']) == ('rain', -4.0)  # 마지막 판정 시각의 수치
+    assert detail['key'] == again['daily']['2026-12-06'] == again['key']
+
+
+def test_next_day_starts_a_new_cell_and_keeps_the_previous_day_closing_weather():
+    out = wx.build(None, NOW, -8.0, -0.4, -1, 54.0, None)
+    calmer = {**out, 'state': {'level': wx.RAIN, 'pending': wx.RAIN, 'severe_since': None}}
+    next_day = wx.build(calmer, NOW + timedelta(days=1), -4.0, 0.1, -1, 40.0, None)
+    assert next_day['daily'] == {'2026-12-06': 'thunder', '2026-12-07': 'rain'}
 
 
 def test_write_atomic_replaces_file(tmp_path):
