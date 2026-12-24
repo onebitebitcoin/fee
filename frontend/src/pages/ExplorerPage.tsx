@@ -8,6 +8,7 @@ import { STEP_REGISTRY } from './explorer/registry';
 import { StepTimeline } from './explorer/StepTimeline';
 import InstallPrompt from '../components/InstallPrompt';
 import { AppMenu } from '../components/AppMenu';
+import { SantaHat, SeasonDecor } from '../components/SeasonDecor';
 
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 
@@ -50,13 +51,16 @@ function ExplorerShell() {
   }, [phase]);
 
   return (
-    <div className="min-h-[100dvh] bg-sys-bg flex flex-col">
+    <div className="min-h-[100dvh] bg-sys-bg flex flex-col isolate">
 
       {/* Header */}
       <header className="glass-header sticky top-0 z-30">
         <div className="max-w-xl mx-auto px-5 h-12 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <img src="/favicon.svg" alt="" className="w-5 h-5" />
+            <span className="relative flex-shrink-0">
+              <img src="/favicon.svg" alt="" className="w-5 h-5" />
+              <SantaHat />
+            </span>
             <span className="hidden sm:inline text-sm font-semibold text-label-primary tracking-tight">
               수수료는 얼마나 들까
             </span>
@@ -77,6 +81,8 @@ function ExplorerShell() {
           </div>
         </div>
       </header>
+
+      <SeasonDecor />
 
       {/* Main */}
       <div className="flex-1 max-w-xl mx-auto w-full px-4 pt-4 pb-1">

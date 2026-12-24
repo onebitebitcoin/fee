@@ -141,7 +141,7 @@ export function InputStep() {
               {/* BTC 시세 + 프리미엄 패널 */}
               {btcPrice && (
                 <>
-                  <div className="ios-card rounded-2xl px-4 py-3 grid grid-cols-2 gap-x-2 gap-y-2.5">
+                  <div className="ios-card snow-cap rounded-2xl px-4 py-3 grid grid-cols-2 gap-x-2 gap-y-2.5">
                     <div className="text-center">
                       <p className="text-[10px] text-label-tertiary mb-0.5">Binance</p>
                       <p className="text-[13px] font-bold text-label-primary num">

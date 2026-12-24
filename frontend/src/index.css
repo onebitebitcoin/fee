@@ -296,3 +296,41 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .wx-sky * { animation: none !important; }
 }
+
+/* ── 크리스마스 장식 (components/SeasonDecor.tsx, 12월 1~26일) ──
+   `<html data-season="xmas">` 일 때만 보인다. 색상 변수는 건드리지 않는다. */
+.season-lights {
+  height: 36px;
+  margin-bottom: -12px;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22520%22 height=%2236%22 viewBox=%220 0 520 36%22%3E%3Cpath d=%22M0 0Q65 34 130 0Q195 34 260 0Q325 34 390 0Q455 34 520 0%22 fill=%22none%22 stroke=%22%2354705F%22 stroke-width=%221.5%22/%3E%3Cg transform=%22translate(24 10)%22%3E%3Crect x=%22-3%22 y=%22-2%22 width=%226%22 height=%225%22 rx=%221%22 fill=%22%2354705F%22/%3E%3Cpath d=%22M0 2C6 5 6 13 0 18C-6 13 -6 5 0 2Z%22 fill=%22%23D8434A%22/%3E%3Cpath d=%22M-2 7C-2.5 9 -2 11 -1 13%22 stroke=%22%23fff%22 stroke-opacity=%22.65%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(65 17)%22%3E%3Crect x=%22-3%22 y=%22-2%22 width=%226%22 height=%225%22 rx=%221%22 fill=%22%2354705F%22/%3E%3Cpath d=%22M0 2C6 5 6 13 0 18C-6 13 -6 5 0 2Z%22 fill=%22%23F0B64A%22/%3E%3Cpath d=%22M-2 7C-2.5 9 -2 11 -1 13%22 stroke=%22%23fff%22 stroke-opacity=%22.65%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(106 10)%22%3E%3Crect x=%22-3%22 y=%22-2%22 width=%226%22 height=%225%22 rx=%221%22 fill=%22%2354705F%22/%3E%3Cpath d=%22M0 2C6 5 6 13 0 18C-6 13 -6 5 0 2Z%22 fill=%22%233F9A6B%22/%3E%3Cpath d=%22M-2 7C-2.5 9 -2 11 -1 13%22 stroke=%22%23fff%22 stroke-opacity=%22.65%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(154 10)%22%3E%3Crect x=%22-3%22 y=%22-2%22 width=%226%22 height=%225%22 rx=%221%22 fill=%22%2354705F%22/%3E%3Cpath d=%22M0 2C6 5 6 13 0 18C-6 13 -6 5 0 2Z%22 fill=%22%235B95D6%22/%3E%3Cpath d=%22M-2 7C-2.5 9 -2 11 -1 13%22 stroke=%22%23fff%22 stroke-opacity=%22.65%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(195 17)%22%3E%3Crect x=%22-3%22 y=%22-2%22 width=%226%22 height=%225%22 rx=%221%22 fill=%22%2354705F%22/%3E%3Cpath d=%22M0 2C6 5 6 13 0 18C-6 13 -6 5 0 2Z%22 fill=%22%23D8434A%22/%3E%3Cpath d=%22M-2 7C-2.5 9 -2 11 -1 13%22 stroke=%22%23fff%22 stroke-opacity=%22.65%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(236 10)%22%3E%3Crect x=%22-3%22 y=%22-2%22 width=%226%22 height=%225%22 rx=%221%22 fill=%22%2354705F%22/%3E%3Cpath d=%22M0 2C6 5 6 13 0 18C-6 13 -6 5 0 2Z%22 fill=%22%23F0B64A%22/%3E%3Cpath d=%22M-2 7C-2.5 9 -2 11 -1 13%22 stroke=%22%23fff%22 stroke-opacity=%22.65%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(284 10)%22%3E%3Crect x=%22-3%22 y=%22-2%22 width=%226%22 height=%225%22 rx=%221%22 fill=%22%2354705F%22/%3E%3Cpath d=%22M0 2C6 5 6 13 0 18C-6 13 -6 5 0 2Z%22 fill=%22%233F9A6B%22/%3E%3Cpath d=%22M-2 7C-2.5 9 -2 11 -1 13%22 stroke=%22%23fff%22 stroke-opacity=%22.65%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(325 17)%22%3E%3Crect x=%22-3%22 y=%22-2%22 width=%226%22 height=%225%22 rx=%221%22 fill=%22%2354705F%22/%3E%3Cpath d=%22M0 2C6 5 6 13 0 18C-6 13 -6 5 0 2Z%22 fill=%22%235B95D6%22/%3E%3Cpath d=%22M-2 7C-2.5 9 -2 11 -1 13%22 stroke=%22%23fff%22 stroke-opacity=%22.65%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(366 10)%22%3E%3Crect x=%22-3%22 y=%22-2%22 width=%226%22 height=%225%22 rx=%221%22 fill=%22%2354705F%22/%3E%3Cpath d=%22M0 2C6 5 6 13 0 18C-6 13 -6 5 0 2Z%22 fill=%22%23D8434A%22/%3E%3Cpath d=%22M-2 7C-2.5 9 -2 11 -1 13%22 stroke=%22%23fff%22 stroke-opacity=%22.65%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(414 10)%22%3E%3Crect x=%22-3%22 y=%22-2%22 width=%226%22 height=%225%22 rx=%221%22 fill=%22%2354705F%22/%3E%3Cpath d=%22M0 2C6 5 6 13 0 18C-6 13 -6 5 0 2Z%22 fill=%22%23F0B64A%22/%3E%3Cpath d=%22M-2 7C-2.5 9 -2 11 -1 13%22 stroke=%22%23fff%22 stroke-opacity=%22.65%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(455 17)%22%3E%3Crect x=%22-3%22 y=%22-2%22 width=%226%22 height=%225%22 rx=%221%22 fill=%22%2354705F%22/%3E%3Cpath d=%22M0 2C6 5 6 13 0 18C-6 13 -6 5 0 2Z%22 fill=%22%233F9A6B%22/%3E%3Cpath d=%22M-2 7C-2.5 9 -2 11 -1 13%22 stroke=%22%23fff%22 stroke-opacity=%22.65%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(496 10)%22%3E%3Crect x=%22-3%22 y=%22-2%22 width=%226%22 height=%225%22 rx=%221%22 fill=%22%2354705F%22/%3E%3Cpath d=%22M0 2C6 5 6 13 0 18C-6 13 -6 5 0 2Z%22 fill=%22%235B95D6%22/%3E%3Cpath d=%22M-2 7C-2.5 9 -2 11 -1 13%22 stroke=%22%23fff%22 stroke-opacity=%22.65%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3C/svg%3E") repeat-x center top;
+}
+.season-snow { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.season-snow span {
+  position: absolute;
+  top: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px #B9C6D2;
+  opacity: 0.85;
+  animation: season-fall linear infinite;
+}
+@keyframes season-fall {
+  from { transform: translate3d(0, -5vh, 0); }
+  50%  { transform: translate3d(14px, 50vh, 0); }
+  to   { transform: translate3d(0, 105vh, 0); }
+}
+[data-season="xmas"] .snow-cap { position: relative; }
+[data-season="xmas"] .snow-cap::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  top: -8px;
+  height: 20px;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 358 22%22 preserveAspectRatio=%22none%22%3E%3Cpath d=%22M4 16C2 7 12 3 24 4C46 0 70 5 96 3C130 0 150 5 186 3C222 0 250 5 282 3C306 1 326 3 340 4C352 4 357 9 354 16C348 21 342 14 332 13C322 12 320 19 312 18C304 17 304 11 290 11C250 11 232 13 214 11C200 10 198 17 189 17C180 17 180 11 164 11C130 11 112 13 92 11C78 10 76 18 66 18C56 18 56 12 42 12C24 11 14 22 4 16Z%22 fill=%22%23fff%22 stroke=%22%23D9E2EA%22 stroke-width=%22.8%22/%3E%3C/svg%3E") no-repeat center / 100% 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .season-snow span { animation: none; top: var(--rest-y); }
+}

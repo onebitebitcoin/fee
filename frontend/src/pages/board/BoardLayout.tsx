@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from '@phosphor-icons/react';
 import { AppMenu } from '../../components/AppMenu';
+import { SeasonDecor } from '../../components/SeasonDecor';
 
 interface BoardLayoutProps {
   title: string;
@@ -13,7 +14,7 @@ interface BoardLayoutProps {
 export function BoardLayout({ title, onBack, right, children }: BoardLayoutProps) {
   const navigate = useNavigate();
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen isolate">
       <header className="glass-header sticky top-0 z-30">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-1.5">
@@ -32,6 +33,7 @@ export function BoardLayout({ title, onBack, right, children }: BoardLayoutProps
           </div>
         </div>
       </header>
+      <SeasonDecor />
       <main className="max-w-2xl mx-auto px-3 sm:px-4 py-4 space-y-3">{children}</main>
     </div>
   );

@@ -37,7 +37,7 @@ export function AmountStep() {
 
   return (
     <>
-              <div className="ios-card rounded-3xl p-6">
+              <div className="ios-card snow-cap rounded-3xl p-6">
                 <ModeSegment mode={mode} onChange={setMode} layoutId="amount-mode-seg" disabled={isSearching} />
                 <p className="text-[11px] text-label-tertiary mt-3 mb-5 leading-relaxed">
                   {MODE_DESC[mode]}

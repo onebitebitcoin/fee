@@ -47,7 +47,7 @@ export function PopularPathsCard({ mode, bottom }: PopularPathsCardProps) {
   }, [count]);
 
   return (
-    <div className="ios-card rounded-2xl px-4 py-3">
+    <div className="ios-card snow-cap rounded-2xl px-4 py-3">
       <div className="flex items-baseline justify-between mb-2">
         <p className="text-[12px] font-bold text-label-primary">가장 저렴한 출금 경로</p>
         {data && <p className="text-[10px] text-label-tertiary num">{popularBasisLabel(data)}</p>}

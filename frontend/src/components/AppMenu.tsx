@@ -1,7 +1,8 @@
 // 상단 메뉴. 넓은 화면(sm 이상)은 헤더에 바로 펼쳐 두고, 휴대폰은 석 줄(햄버거) 버튼을 눌러 펼친다.
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Calculator, ClipboardText, CloudSun, House, List, ListMagnifyingGlass, X, type Icon } from '@phosphor-icons/react';
+import { Calculator, ClipboardText, CloudSun, House, List, ListMagnifyingGlass, Snowflake, X, type Icon } from '@phosphor-icons/react';
+import { setDecor, useSeason } from '../lib/useSeason';
 
 export interface MenuItem { to: string; label: string; icon: Icon }
 
@@ -23,6 +24,9 @@ export function isActive(to: string, pathname: string): boolean {
 export function AppMenu() {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  const season = useSeason();
+  const decorOn = season === 'on';
+  const decorLabel = decorOn ? '장식 끄기' : '장식 켜기';
 
   useEffect(() => { setOpen(false); }, [pathname]);
 
@@ -38,6 +42,14 @@ export function AppMenu() {
             </Link>
           </li>
         ))}
+        {season !== 'none' && (
+          <li>
+            <button type="button" onClick={() => setDecor(!decorOn)} aria-label={`크리스마스 ${decorLabel}`} title={decorLabel}
+              className="p-1 -m-1 text-label-tertiary hover:text-label-secondary transition-colors">
+              <Snowflake className="w-3.5 h-3.5" weight={decorOn ? 'bold' : 'regular'} />
+            </button>
+          </li>
+        )}
       </ul>
 
       <button
@@ -65,6 +77,15 @@ export function AppMenu() {
                 </Link>
               </li>
             ))}
+            {season !== 'none' && (
+              <li>
+                <button type="button" onClick={() => { setDecor(!decorOn); setOpen(false); }} aria-label={`크리스마스 ${decorLabel}`}
+                  className="w-full flex items-center gap-3 px-4 min-h-11 text-sm font-medium text-label-primary">
+                  <Snowflake className="w-4 h-4" />
+                  {decorLabel}
+                </button>
+              </li>
+            )}
           </ul>
         </>
       )}
