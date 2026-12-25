@@ -20,6 +20,15 @@ def test_raw_level_picks_weather_from_price_trend_and_news():
     assert wx.raw_level(0.0, 0, None, None) == wx.PARTLY            # 뉴스가 없으면 중간값으로 본다
 
 
+def test_bad_mood_alone_stops_at_cloudy_when_price_is_up_3_percent():
+    assert wx.raw_level(3.63, -1, 46, 1.34) == wx.CLOUDY            # 12/25: 가격은 오르는데 커뮤니티만 부정적
+    assert wx.raw_level(3.0, 1, 46, None) == wx.CLOUDY              # 경계값 포함, 상승 추세여도 흐림
+    assert wx.raw_level(6.0, -1, 46, None) == wx.CLOUDY             # 크게 올라도 분위기가 나쁘면 맑음은 아니다
+    assert wx.raw_level(3.5, -1, 52, 2.3) == wx.CLOUDY              # 분위기만으로는 뇌우도 되지 않는다
+    assert wx.raw_level(2.9, -1, 46, None) == wx.RAIN
+    assert wx.raw_level(0.54, -1, 50.5, 1.32) == wx.RAIN            # 12/22: 가격이 거의 안 움직인 날
+
+
 def test_weather_moves_one_step_only_after_two_same_readings():
     s1 = wx.next_state(None, wx.CLOUDY, NOW, emergency=False)
     assert s1['level'] == wx.CLOUDY

@@ -38,9 +38,9 @@ export const WEATHER_META: Record<WeatherKey, WeatherMeta> = {
 export const WEATHER_RULES: Record<WeatherKey, string> = {
   clear: '상승 추세이고 부정 비율 30% 미만, 또는 24시간 +5% 넘게 반등',
   partly: '상승 또는 혼조 추세, 부정 비율 40% 미만',
-  cloudy: '하락 추세지만 24시간 변동이 -3%보다 작음',
-  rain: '24시간 -3% ~ -7%, 또는 부정 비율 45% 이상',
-  thunder: '24시간 -7% 넘게 하락, 또는 부정 비율 50% 이상이면서 커뮤니티 글이 평소 2배 이상',
+  cloudy: '하락 추세지만 24시간 변동이 -3%보다 작음, 또는 부정 비율이 높아도 24시간 +3% 이상 상승',
+  rain: '24시간 -3% ~ -7%, 또는 +3% 미만이면서 부정 비율 45% 이상',
+  thunder: '24시간 -7% 넘게 하락, 또는 +3% 미만이면서 부정 비율 50% 이상이고 커뮤니티 글이 평소 2배 이상',
   storm: '뇌우 조건이 24시간 넘게 이어짐',
 };
 

@@ -15,7 +15,7 @@
    기록 7일치 전체에 liq_long(가격 하락) / liq_short(가격 상승)를 다시 붙인다. 값은 줄어든 OI(백만 달러)다.
    OKX 공개 청산 기록(최근 반나절만 제공)으로 잰 지난 1시간 롱·숏 청산 금액은 화면 설명에만 쓴다.
 
-판정은 날씨 6단계(맑음~폭풍)다. 날씨가 시간마다 들쭉날쭉하지 않도록
+판정은 날씨 6단계(맑음~폭풍)다. 24시간 가격이 MOOD_CAP_CHG% 이상 올랐으면 부정 비율이 높아도 흐림까지만 간다. 날씨가 시간마다 들쭉날쭉하지 않도록
 같은 판정이 두 번 연속 나와야 한 단계씩 움직인다. 1시간 -5% 이하 또는 24시간 -10% 이하 급락은 바로 반영한다.
 날짜(한국 시간)마다 그날 마지막 판정(종가처럼)을 daily 에, 그 시각의 판정 수치를 daily_detail 에 남겨 기상도 달력에 쓴다.
 오늘 칸이 언제나 화면 위쪽의 현재 날씨와 같도록, 가장 궂었던 날씨 대신 마지막 판정을 쓴다(0.29.2).
@@ -64,6 +64,7 @@ BINANCE_KLINE_URL = 'https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&inte
 OI_DROP_PCT = 3.0             # 1시간에 OI 가 이만큼(%) 넘게 줄면 대규모 청산으로 본다(평소 ±1% 안팎)
 PRICE_MOVE_PCT = 1.0          # 그 시간 가격이 이만큼(%) 넘게 움직여야 한다. 내리면 롱 청산, 오르면 숏 청산
 HOUR_MS = 3_600_000
+MOOD_CAP_CHG = 3.0            # 24시간에 이만큼(%) 이상 오르면 부정 비율만으로는 흐림보다 궂어지지 않는다
 DAILY_KEEP = 400
 KST = timezone(timedelta(hours=9))
 
@@ -73,9 +74,11 @@ log = logging.getLogger('btc_weather')
 # ── 판정(순수 함수) ─────────────────────────────────────────────
 
 def is_severe(chg_24h: float, neg_pct: float | None, volume_ratio: float | None) -> bool:
-    """뇌우 조건: 24시간 -7% 넘게 하락, 또는 부정 기사 50% 이상이면서 커뮤니티 글이 평소 2배 이상."""
+    """뇌우 조건: 24시간 -7% 넘게 하락, 또는 부정 비율 50% 이상이면서 커뮤니티 글이 평소 2배 이상(가격이 오르는 중이면 제외)."""
     if chg_24h <= -7:
         return True
+    if chg_24h >= MOOD_CAP_CHG:
+        return False
     return neg_pct is not None and volume_ratio is not None and neg_pct >= 50 and volume_ratio >= 2
 
 
@@ -84,7 +87,7 @@ def raw_level(chg_24h: float, trend_state: int, neg_pct: float | None, volume_ra
     if is_severe(chg_24h, neg_pct, volume_ratio):
         return THUNDER
     neg = 35.0 if neg_pct is None else neg_pct  # 뉴스 항목이 없으면 중간값으로 본다
-    if chg_24h <= -3 or neg >= 45:
+    if chg_24h <= -3 or (neg >= 45 and chg_24h < MOOD_CAP_CHG):
         return RAIN
     if chg_24h >= 5 and neg < 40:
         return CLEAR
